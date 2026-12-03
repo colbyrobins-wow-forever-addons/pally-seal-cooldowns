@@ -37,7 +37,7 @@ db.cdmShowBar = false
 
 -- Reset covers the current layout's size and placement, and leaves other layouts'.
 local function Dirty(style)
-    return {displayStyle = style, x = 5, y = 6, scale = 1.5, barWidth = 300, swingWidth = 600,
+    return {displayStyle = style, x = 5, y = 6, scale = 1.5, barWidth = 300, swingWidth = 600, swingHeight = 45,
         cdmIconSize = 40, snapSide = "top", snapGap = 9}
 end
 for _, style in ipairs({"icon", "bar", "essential", "swing"}) do
@@ -46,6 +46,7 @@ for _, style in ipairs({"icon", "bar", "essential", "swing"}) do
     assert(reset.x == 0 and reset.y == -160 and reset.scale == 1, style .. " resets position and scale")
     assert(reset.barWidth == (style == "bar" and 188 or 300), style .. " bar width")
     assert(reset.swingWidth == (style == "swing" and 426 or 600), style .. " swing width")
+    assert(reset.swingHeight == (style == "swing" and 30 or 45), style .. " swing height")
     local essential = style == "essential"
     assert(reset.cdmIconSize == (essential and 0 or 40), style .. " icon size")
     assert(reset.snapSide == (essential and "right" or "top"), style .. " snap side")

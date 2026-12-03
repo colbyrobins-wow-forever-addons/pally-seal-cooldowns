@@ -52,7 +52,11 @@ addon.NormalizeAppearance(db)
 assert(db.warningColor == "red", "Invalid warning colors repair to red")
 db.warningColor = "orange"
 addon.ApplyPreset(db, "contrast")
-assert(db.warningColor == "red", "Presets reset the warning color with other appearance")
+assert(db.warningColor == "orange", "Presets keep the refresh warning's color")
+db.displayStyle = "swing"
+addon.ApplyPreset(db, "default")
+assert(db.warningColor == "orange", "Default on the swing bar keeps the warning color too")
+db.displayStyle, db.warningColor = nil, "red"
 addon.ApplyPreset(db, "default")
 addon.ApplyFont(region, db, db.timerSize)
 assert(applied[2] == 12 and applied[3] == "OUTLINE", "Default restores layout font settings")
@@ -75,6 +79,7 @@ for _, choice in ipairs(addon.PresetChoices) do
     end
     assert(db.threshold == 7, "Presets must preserve warning settings")
 end
+addon.ApplyPreset(db, "clean")
 addon.ApplyPreset(db, "unknown")
 assert(db.font == "arial" and db.border == "none", "Unknown presets must not change settings")
 -- Swing timer bar: presets change only text and keep Blizzard's bar art.
@@ -86,13 +91,30 @@ assert(swingDb.statusbar == "default" and swingDb.border == "default" and swingD
     "Swing presets keep the atlas fill and frame")
 assert(swingDb.outline == "none" and swingDb.fontShadow == false, "Swing presets still style text")
 swingDb.statusbar = "flat"
-addon.ApplyPreset(swingDb, "default")
+addon.ApplyPreset(swingDb, "clean")
 assert(swingDb.statusbar == "flat", "A chosen bar texture is the user's, not the preset's")
 local function Keys(list)
     local keys = {}
     for _, choice in ipairs(list) do keys[#keys + 1] = choice.key end
     return table.concat(keys, ",")
 end
+-- On the swing bar, Default restores Blizzard's swing timer look in full.
+swingDb.border, swingDb.font, swingDb.outline, swingDb.timerSize = "none", "arial", "OUTLINE", 20
+swingDb.swingWidth, swingDb.scale, swingDb.missingSymbol, swingDb.threshold = 600, 1.5, "bang", 9
+swingDb.barCountdown = true
+addon.ApplyPreset(swingDb, "default")
+assert(swingDb.statusbar == "default" and swingDb.border == "default", "Default restores the swing bar art")
+assert(swingDb.font == "default" and swingDb.outline == "default" and swingDb.timerSize == 0,
+    "Default restores the default text")
+assert(swingDb.missingSymbol == "zero" and swingDb.barCountdown == false,
+    "Default on the swing bar fills like Blizzard's and shows its idle 0.0")
+assert(swingDb.swingWidth == 600 and swingDb.scale == 1.5, "Like every preset, Default keeps the size")
+assert(swingDb.threshold == 9, "Default keeps warning settings")
+local iconDb = {displayStyle = "icon", missingSymbol = "bang", barCountdown = true}
+addon.NormalizeAppearance(iconDb)
+addon.ApplyPreset(iconDb, "default")
+assert(iconDb.missingSymbol == "bang" and iconDb.barCountdown == true,
+    "Default on other layouts leaves the missing symbol and fill direction")
 assert(Keys(addon.PresetChoicesFor(swingDb)) == "default,minimal,contrast,clean",
     "Border-look presets are hidden for the swing bar")
 assert(Keys(addon.PresetChoicesFor({displayStyle = "icon"})) == "default,minimal,contrast,gold,pink,clean")
@@ -134,6 +156,85 @@ assert(swingSize.swingWidth == 213)
 swingSize.swingWidth = 0 / 0
 addon.NormalizeDisplayOptions(swingSize)
 assert(swingSize.swingWidth == 426, "An invalid width repairs to the default")
+assert(swingSize.swingHeight == 30, "Default height is Blizzard's")
+swingSize.swingHeight = 100
+addon.NormalizeDisplayOptions(swingSize)
+assert(swingSize.swingHeight == 60 and select(2, addon.SwingSize(swingSize)) == 60, "Height is clamped")
+swingSize.swingHeight = 0 / 0
+addon.NormalizeDisplayOptions(swingSize)
+assert(swingSize.swingHeight == 30, "An invalid height repairs to the default")
+-- Match Blizzard's size copies the main-hand bar as sized in Edit Mode.
+UIParent = {GetEffectiveScale = function() return 0.8 end}
+SwingTimerMainHandFrame = {
+    GetSize = function() return 500.4, 40 end,
+    GetEffectiveScale = function() return 0.96 end,
+}
+local copied = {displayStyle = "swing", barCountdown = true, swingWidth = 300, swingHeight = 20, scale = 1}
+addon.NormalizeAppearance(copied)
+addon.ApplyPreset(copied, "default")
+assert(copied.swingWidth == 300 and copied.swingHeight == 20 and copied.scale == 1,
+    "Default does not resize the swing bar")
+addon.MatchBlizzardSwingSize(copied)
+assert(copied.swingWidth == 500 and copied.swingHeight == 40 and math.abs(copied.scale - 1.2) < 1e-9,
+    "Match Blizzard's size matches the live main-hand bar")
+SwingTimerMainHandFrame = {GetSize = function() error("unavailable") end}
+addon.MatchBlizzardSwingSize(copied)
+assert(copied.swingWidth == 426 and copied.swingHeight == 30 and copied.scale == 1,
+    "Match Blizzard's size falls back to Blizzard's defaults")
+SwingTimerMainHandFrame, UIParent = nil, nil
+-- The swing bar's texts take the live main-hand bar's fonts as their default.
+local function FontString(path, size, flags, text, justify)
+    local font = {path, size, flags}
+    return {
+        GetObjectType = function() return "FontString" end,
+        GetFont = function() return font[1], font[2], font[3] end,
+        SetFont = function(_, p, s, f) font = {p, s, f} return true end,
+        GetText = function() return text end,
+        GetJustifyH = function() return justify end,
+    }
+end
+local texture = {GetObjectType = function() return "Texture" end}
+local blizzardTimer = FontString("Fonts\\ARIALN.TTF", 13, "OUTLINE", "0.0", "CENTER")
+SwingTimerMainHandFrame = {
+    -- A blank, larger text listed first must not be taken for the label.
+    GetRegions = function()
+        return texture, FontString("Fonts\\ARIALN.TTF", 18, "OUTLINE", "", "LEFT"),
+            FontString("Fonts\\FRIZQT__.TTF", 11, "", "Main Hand", "LEFT")
+    end,
+    GetChildren = function()
+        return {GetRegions = function() return blizzardTimer end, GetChildren = function() end}
+    end,
+}
+local ours = FontString("Fonts\\FRIZQT__.TTF", 10, "", "", "LEFT")
+addon.MatchSwingFont(ours, "timer")
+assert(select(2, ours:GetFont()) == 13 and select(3, ours:GetFont()) == "OUTLINE",
+    "The timer copies Blizzard's numeric timer text")
+addon.MatchSwingFont(ours, "label")
+assert(ours:GetFont() == "Fonts\\FRIZQT__.TTF" and select(2, ours:GetFont()) == 11,
+    "The label copies Blizzard's weapon label")
+SwingTimerMainHandFrame = {GetRegions = function() error("forbidden") end}
+addon.MatchSwingFont(ours, "timer")
+assert(select(2, ours:GetFont()) == 11, "Without Blizzard's bar the font object default stays")
+SwingTimerMainHandFrame = nil
+assert(addon.DescribeBlizzardSwing()[1] == "Blizzard swing timer: not found.")
+-- /psc status lists the live bar's size and every text with its font.
+local described = FontString("Fonts\\ARIALN.TTF", 13, "OUTLINE", "0.0", "RIGHT")
+described.IsShown = function() return true end
+UIParent = {GetEffectiveScale = function() return 0.8 end}
+SwingTimerMainHandFrame = {
+    GetSize = function() return 426, 30 end,
+    GetEffectiveScale = function() return 0.8 end,
+    IsShown = function() return true end,
+    GetRegions = function() return texture, described end,
+    GetChildren = function() end,
+}
+local lines = addon.DescribeBlizzardSwing()
+assert(lines[1] == "Blizzard swing timer: 426 x 30, scale 1 vs UIParent, shown true.", lines[1])
+assert(lines[2] and lines[2]:find('"0.0"', 1, true) and lines[2]:find("ARIALN.TTF 13 OUTLINE", 1, true),
+    "Each Blizzard text is listed with its font")
+SwingTimerMainHandFrame = {GetSize = function() error("forbidden") end}
+assert(addon.DescribeBlizzardSwing()[1]:find("unreadable", 1, true), "Unreadable bars are reported, not raised")
+SwingTimerMainHandFrame, UIParent = nil, nil
 assert(addon.MissingIconPath({missingIcon = "might"}):find("Spell_Holy_SealOfMight", 1, true))
 assert(addon.MissingIconPath({missingIcon = "command"}):find("Ability_Warrior_InnerRage", 1, true))
 io.write("Appearance tests passed.\n")

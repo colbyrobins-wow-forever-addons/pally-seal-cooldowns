@@ -74,17 +74,51 @@ function addon.PlayWarning(db, alert)
     PlaySound(SOUNDKIT.RAID_WARNING, db.soundChannel)
 end
 
-addon.SettingsPages = {
-    {key = "general", label = "General", height = 360},
-    {key = "layout", label = "Layout", height = 545},
-    {key = "alerts", label = "Alerts", height = 700},
-    {key = "appearance", label = "Appearance", height = 520},
-    {key = "presets", label = "Presets", height = 140},
+-- What the chosen layout looks like, shown under the layout choice.
+addon.LayoutDescriptions = {
+    icon = "A 52 px icon with a thin bar beneath.",
+    bar = "A 30 px icon with a long timer bar.",
+    essential = "An icon that matches and attaches to Blizzard's\nEssential Cooldowns bar.",
+    swing = "A bar that matches Forever's main-hand swing timer.",
+    blizzard = "Blizzard's Cooldown Manager displays your seal, so this\n"
+        .. "addon draws nothing. Add seals to the Cooldown Manager in\n"
+        .. "Blizzard's settings. Only the alert settings below apply.",
 }
 
-function addon.CreateSettings(db, apply)
-    local panelName = "PallySealCooldownsSettings"
-    local panel = CreateFrame("Frame", panelName, UIParent, "BackdropTemplate")
+-- While any settings view is shown, the tracker shows a sample seal.
+local shownViews = {}
+local function TrackShown(view, shown)
+    shownViews[view] = shown or nil
+    if addon.SetSettingsPreview then addon.SetSettingsPreview(next(shownViews) ~= nil) end
+end
+
+-- Refreshes open settings views after a change made elsewhere (a slash command
+-- or the other view), skipping the view that made it.
+function addon.RefreshSettings(except)
+    for view in pairs(shownViews) do
+        if view ~= except then view:Synchronize() end
+    end
+end
+
+-- Closes Blizzard's options window, which cannot be moved, if it is open.
+local function CloseGameOptions()
+    for _, options in ipairs({SettingsPanel or false, InterfaceOptionsFrame or false}) do
+        if options and options:IsShown() then
+            if HideUIPanel then HideUIPanel(options) else options:Hide() end
+        end
+    end
+end
+
+-- frameName names the movable window so Escape closes it.
+function addon.CreateSettings(db, apply, frameName)
+    -- The movable window uses Blizzard's portrait frame (like the spellbook),
+    -- or the classic dialog frame on clients without that template.
+    local panel, framed
+    if frameName then
+        framed, panel = pcall(CreateFrame, "Frame", frameName, UIParent, "PortraitFrameTemplate")
+        if not framed then panel = nil end
+    end
+    panel = panel or CreateFrame("Frame", frameName, UIParent, "BackdropTemplate")
     panel.name = "Pally Seal Cooldowns"
     panel:SetSize(440, 640)
     panel:SetPoint("CENTER")
@@ -94,26 +128,91 @@ function addon.CreateSettings(db, apply)
     panel:SetScript("OnDragStart", function(self)
         if not self.embedded then self:StartMoving() end
     end)
-    panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
+    panel:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        if self.embedded then return end
+        -- Saved here, not in the client's layout cache, so the window reopens
+        -- where it was dragged even after /reload.
+        self:SetUserPlaced(false)
+        local point, _, relativePoint, x, y = self:GetPoint()
+        if point then db.settingsWindow = {point = point, relativePoint = relativePoint, x = x, y = y} end
+    end)
+    -- Portrait frame: seal icon portrait, title bar, its own close button, and
+    -- a dark inset below the portrait holding the settings.
+    if framed then
+        if panel.SetTitle then
+            panel:SetTitle(panel.name)
+        else
+            local text = panel.TitleText or (panel.TitleContainer and panel.TitleContainer.TitleText)
+            if text then text:SetText(panel.name) end
+        end
+        local icon = "Interface\\Icons\\Ability_ThunderBolt"
+        if panel.SetPortraitToAsset then
+            panel:SetPortraitToAsset(icon)
+        else
+            local portrait = panel.portrait or (panel.PortraitContainer and panel.PortraitContainer.portrait)
+            if portrait and SetPortraitToTexture then SetPortraitToTexture(portrait, icon) end
+        end
+        local ok, inset = pcall(CreateFrame, "Frame", nil, panel, "InsetFrameTemplate")
+        panel.inset = ok and inset or CreateFrame("Frame", nil, panel)
+        panel.inset:SetPoint("TOPLEFT", 4, -60)
+        panel.inset:SetPoint("BOTTOMRIGHT", -6, 4)
+    end
+    -- Classic dialog fallback: gold border with the title on a header banner.
+    local header = panel:CreateTexture(nil, "ARTWORK")
+    header:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
+    header:SetSize(300, 64)
+    header:SetPoint("TOP", 0, 12)
     local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 20, -20)
     title:SetText(panel.name)
     local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -4, -4)
+    close:SetPoint("TOPRIGHT", -6, -6)
     close:SetScript("OnClick", function() panel:Hide() end)
+    -- Blizzard's options window cannot move, so offer this addon's own window.
+    local detach = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    detach:SetSize(160, 22)
+    detach:SetPoint("TOPRIGHT", -20, -16)
+    detach:SetText("Open movable window")
+    detach:SetScript("OnClick", function()
+        CloseGameOptions()
+        addon.OpenSettingsWindow(db, apply)
+    end)
     function panel:SetEmbedded(embedded)
         self.embedded = embedded
         self:SetMovable(not embedded)
         self:SetFrameStrata(embedded and "MEDIUM" or "DIALOG")
+        detach:SetShown(embedded)
+        self.scroll:ClearAllPoints()
+        if framed then
+            -- The template draws the title, close button, and border.
+            close:Hide()
+            header:Hide()
+            title:Hide()
+            self.scroll:SetPoint("TOPLEFT", self.inset, "TOPLEFT", 8, -8)
+            self.scroll:SetPoint("BOTTOMRIGHT", self.inset, "BOTTOMRIGHT", -26, 6)
+            return
+        end
         close:SetShown(not embedded)
+        header:SetShown(not embedded)
+        title:ClearAllPoints()
+        if embedded then
+            title:SetFontObject("GameFontNormalLarge")
+            title:SetPoint("TOPLEFT", 20, -20)
+            self.scroll:SetPoint("TOPLEFT", 8, -50)
+            self.scroll:SetPoint("BOTTOMRIGHT", -32, 16)
+        else
+            title:SetFontObject("GameFontNormal")
+            title:SetPoint("TOP", header, "TOP", 0, -14)
+            self.scroll:SetPoint("TOPLEFT", 16, -34)
+            self.scroll:SetPoint("BOTTOMRIGHT", -38, 18)
+        end
         self:SetBackdrop(not embedded and {
             bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            tile = true, tileSize = 16, edgeSize = 16,
+            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+            tile = true, tileSize = 32, edgeSize = 32,
+            insets = {left = 11, right = 12, top = 12, bottom = 11},
         } or nil)
-        if not embedded then self:SetBackdropColor(0.08, 0.08, 0.12, 0.98) end
     end
-    panel:SetEmbedded(false)
 
     -- Every change can alter which settings apply, so relayout after it.
     local applySettings = apply
@@ -122,84 +221,29 @@ function addon.CreateSettings(db, apply)
         applySettings()
         if db.displayStyle ~= appliedStyle then
             -- Visibility checkboxes follow each layout's own saved values.
-            appliedStyle = db.displayStyle
             panel:Synchronize()
         else
             panel:Relayout()
         end
+        addon.RefreshSettings(panel)
     end
     local syncing = false
     local controls = {}
-    local pages, tabs, selected = {}, {}, "general"
-    panel.pages = pages
-    for index, info in ipairs(addon.SettingsPages) do
-        -- General is the category's own page; the rest become sub-pages.
-        local page = CreateFrame("Frame", nil, index == 1 and panel or UIParent)
-        page.key, page.name, page.height = info.key, info.label, info.height
-        local heading = page:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        heading:SetPoint("TOPLEFT", 20, -20)
-        heading:SetText(info.label)
-        local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT", 8, -50)
-        scroll:SetPoint("BOTTOMRIGHT", -32, 16)
-        page.content = CreateFrame("Frame", nil, scroll)
-        page.content:SetSize(380, info.height)
-        scroll:SetScrollChild(page.content)
-        page.OnRefresh = function() panel:Synchronize() end
-        page.refresh = page.OnRefresh
-        if index > 1 then
-            page:SetScript("OnShow", function(self)
-                local parent = self:GetParent()
-                if parent and parent ~= panel then self:SetFrameStrata(parent:GetFrameStrata()) end
-                panel:Synchronize()
-                apply()
-            end)
-            page:Hide()
-        end
-        pages[index], pages[info.key] = page, page
-    end
 
-    local function SelectPage(key)
-        selected = key
-        for _, page in ipairs(pages) do page:SetShown(page.key == key) end
-        for _, tab in ipairs(tabs) do tab:SetEnabled(tab.key ~= key) end
-    end
-    for index, page in ipairs(pages) do
-        local tab = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-        tab.key = page.key
-        tab:SetSize(80, 22)
-        tab:SetPoint("TOPLEFT", 14 + (index - 1) * 82, -46)
-        tab:SetText(page.name)
-        tab:SetScript("OnClick", function() SelectPage(page.key) end)
-        tabs[index] = tab
-    end
-    -- Hosted pages switch with tabs inside this frame (standalone window, or a
-    -- client without sub-categories); otherwise each page is its own category.
-    function panel:SetHostedPages(hosted)
-        self.hosted = hosted
-        title:SetShown(hosted)
-        for _, tab in ipairs(tabs) do tab:SetShown(hosted) end
-        for index, page in ipairs(pages) do
-            if hosted or index == 1 then
-                page:SetParent(self)
-                page:ClearAllPoints()
-                page:SetPoint("TOPLEFT", 0, hosted and -70 or 0)
-                page:SetPoint("BOTTOMRIGHT")
-            end
-        end
-        if hosted then
-            SelectPage(selected)
-        else
-            for index, page in ipairs(pages) do page:SetShown(index == 1) end
-        end
-    end
+    -- Every setting is on one scrolling page, starting with the layout choice.
+    local scroll = CreateFrame("ScrollFrame", nil, panel.inset or panel, "UIPanelScrollFrameTemplate")
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(380, 1)
+    scroll:SetScrollChild(content)
+    panel.scroll, panel.content = scroll, content
+    panel:SetEmbedded(false)
 
-    -- Rows register in page order. Rows whose condition fails are hidden and
-    -- the rows below move up, so each page lists only settings that apply.
-    local section
+    -- Rows stack top to bottom in the order they are made. Rows whose
+    -- condition fails are hidden and the rows below move up, so the page lists
+    -- only settings that apply. Place receives the row's top edge.
     local rows = {}
-    local function Row(top, y, frames, place)
-        local row = {page = section, top = top, y = y, frames = frames, place = place}
+    local function Row(frames, height, place)
+        local row = {frames = frames, height = height, place = place}
         rows[#rows + 1] = row
         return row
     end
@@ -211,13 +255,11 @@ function addon.CreateSettings(db, apply)
     local function IsSwing() return db.displayStyle == "swing" end
     -- False when Blizzard's Cooldown Manager shows the seal and only alerts apply.
     local function OwnDisplay() return not addon.AlertsOnly(db) end
-    local function AlertsOnly() return addon.AlertsOnly(db) end
 
     -- A key may be a function so one checkbox can follow each layout's own setting.
-    local function Checkbox(label, y, key, checkedValue, uncheckedValue)
+    local function Checkbox(label, key, checkedValue, uncheckedValue)
         local function Key() return type(key) == "function" and key() or key end
-        local button = CreateFrame("CheckButton", nil, section, "UICheckButtonTemplate")
-        button:SetPoint("TOPLEFT", 18, y)
+        local button = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
         local text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         text:SetPoint("LEFT", button, "RIGHT", 3, 0)
         text:SetText(label)
@@ -226,7 +268,7 @@ function addon.CreateSettings(db, apply)
             apply()
         end)
         controls[#controls + 1] = function() button:SetChecked(db[Key()] == checkedValue) end
-        return Row(y, y, {button}, function(at)
+        return Row({button}, 35, function(at)
             button:ClearAllPoints()
             button:SetPoint("TOPLEFT", 18, at)
         end)
@@ -236,7 +278,7 @@ function addon.CreateSettings(db, apply)
     -- Each slider has one-step arrow buttons and a box to type a value.
     -- Sizes between 0 (the default) and these minimums snap to 0.
     local snapMinimums = {timerSize = 8, nameSize = 8, cdmIconSize = 16}
-    local function Slider(label, y, key, minimum, maximum, step, format)
+    local function Slider(label, key, minimum, maximum, step, format)
         local function Label() return type(label) == "function" and label() or label end
         local snapMinimum = snapMinimums[key]
         local function Round(value)
@@ -247,8 +289,11 @@ function addon.CreateSettings(db, apply)
         local function Text(value)
             return step < 1 and string.format("%.2f", value) or tostring(value)
         end
-        local slider = CreateFrame("Slider", nil, section)
-        slider:SetPoint("TOPLEFT", 50, y)
+        -- A format can be a function of the value, for labels like "Default".
+        local function Shown(value)
+            return Label() .. (type(format) == "function" and format(value) or string.format(format, value))
+        end
+        local slider = CreateFrame("Slider", nil, content)
         slider:SetSize(226, 16)
         slider:SetOrientation("HORIZONTAL")
         slider:SetMinMaxValues(minimum, maximum)
@@ -260,10 +305,10 @@ function addon.CreateSettings(db, apply)
         track:SetColorTexture(0.2, 0.2, 0.25, 1)
         local text = slider:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         text:SetPoint("BOTTOMLEFT", slider, "TOPLEFT", -24, 6)
-        local input = CreateFrame("EditBox", nil, section, "InputBoxTemplate")
+        local input = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
         slider:SetScript("OnValueChanged", function(_, value)
             local rounded = Round(value)
-            text:SetText(Label() .. string.format(format, rounded))
+            text:SetText(Shown(rounded))
             input:SetText(Text(rounded))
             if syncing then return end
             db[key] = rounded
@@ -278,7 +323,7 @@ function addon.CreateSettings(db, apply)
         end
         local frames = {slider, input}
         local function Arrow(symbol, delta, point, relative, offset)
-            local arrow = CreateFrame("Button", nil, section, "UIPanelButtonTemplate")
+            local arrow = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
             arrow:SetSize(20, 20)
             arrow:SetPoint(point, slider, relative, offset, 0)
             arrow:SetText(symbol)
@@ -313,13 +358,13 @@ function addon.CreateSettings(db, apply)
         input:SetScript("OnEditFocusLost", function(self) self:SetText(Text(db[key])) end)
         controls[#controls + 1] = function()
             slider:SetValue(db[key])
-            text:SetText(Label() .. string.format(format, db[key]))
+            text:SetText(Shown(db[key]))
             input:SetText(Text(db[key]))
         end
-        -- The label sits above the slider, so the row starts 25 px higher.
-        return Row(y + 25, y, frames, function(at)
+        -- The label sits above the slider, so the slider starts 25 px lower.
+        return Row(frames, 60, function(at)
             slider:ClearAllPoints()
-            slider:SetPoint("TOPLEFT", 50, at)
+            slider:SetPoint("TOPLEFT", 50, at - 25)
         end)
     end
 
@@ -327,7 +372,20 @@ function addon.CreateSettings(db, apply)
     -- client); clients without the template keep left/right-click cycling.
     local useDropdowns = DoesTemplateExist and DoesTemplateExist("WowStyle1DropdownTemplate") or false
     panel.usesDropdowns = useDropdowns
-    local function Selector(label, y, key, source, onSelect)
+    -- onTest adds a Test button beside the choice, which narrows to fit it.
+    local function Selector(label, key, source, onSelect, onTest)
+        local frames = {}
+        local function Tested(anchor)
+            frames[#frames + 1] = anchor
+            if not onTest then return frames end
+            local test = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+            test:SetSize(44, 22)
+            test:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
+            test:SetText("Test")
+            test:SetScript("OnClick", onTest)
+            frames[#frames + 1] = test
+            return frames
+        end
         local function Choices()
             return type(source) == "function" and source() or source
         end
@@ -339,11 +397,9 @@ function addon.CreateSettings(db, apply)
             apply()
         end
         if useDropdowns then
-            local dropdown = CreateFrame("DropdownButton", nil, section, "WowStyle1DropdownTemplate")
-            dropdown:SetPoint("TOPLEFT", 150, y)
-            dropdown:SetWidth(206)
+            local dropdown = CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate")
+            dropdown:SetWidth(onTest and 170 or 206)
             local text = dropdown:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-            text:SetPoint("LEFT", section, "TOPLEFT", 26, y - 13)
             text:SetText(label)
             dropdown:SetupMenu(function(_, root)
                 if root.SetScrollMode then root:SetScrollMode(300) end
@@ -359,17 +415,15 @@ function addon.CreateSettings(db, apply)
                 if dropdown.SetDefaultText then dropdown:SetDefaultText(Unavailable()) end
                 dropdown:GenerateMenu()
             end
-            local page = section
-            return Row(y, y, {dropdown}, function(at)
+            return Row(Tested(dropdown), 35, function(at)
                 dropdown:ClearAllPoints()
                 dropdown:SetPoint("TOPLEFT", 150, at)
                 text:ClearAllPoints()
-                text:SetPoint("LEFT", page, "TOPLEFT", 26, at - 13)
+                text:SetPoint("LEFT", content, "TOPLEFT", 26, at - 13)
             end)
         end
-        local button = CreateFrame("Button", nil, section, "UIPanelButtonTemplate")
-        button:SetPoint("TOPLEFT", 26, y)
-        button:SetSize(330, 26)
+        local button = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+        button:SetSize(onTest and 280 or 330, 26)
         button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         local function Update()
             local choices = Choices()
@@ -392,162 +446,146 @@ function addon.CreateSettings(db, apply)
             Update()
         end)
         controls[#controls + 1] = Update
-        return Row(y, y, {button}, function(at)
+        return Row(Tested(button), 35, function(at)
             button:ClearAllPoints()
             button:SetPoint("TOPLEFT", 26, at)
         end)
     end
 
-    local function ActionButton(label, y, width, onClick)
-        local button = CreateFrame("Button", nil, section, "UIPanelButtonTemplate")
+    local function ActionButton(label, width, onClick)
+        local button = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
         button:SetSize(width, 26)
-        button:SetPoint("TOPLEFT", 26, y)
         button:SetText(label)
         button:SetScript("OnClick", onClick)
-        return Row(y, y, {button}, function(at)
+        return Row({button}, 40, function(at)
             button:ClearAllPoints()
             button:SetPoint("TOPLEFT", 26, at)
         end)
     end
 
-    local function Hint(y, text)
-        local hint = section:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        hint:SetPoint("TOPLEFT", 26, y)
+    -- Hints take 14 px per line; SetText on the row changes the text and height.
+    local function Hint(text)
+        local hint = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         hint:SetWidth(330)
         hint:SetJustifyH("LEFT")
-        hint:SetText(text)
-        local row = Row(y, y, {hint}, function(at)
+        local lines = 1
+        local row = Row({hint}, function() return lines * 14 + 10 end, function(at)
             hint:ClearAllPoints()
             hint:SetPoint("TOPLEFT", 26, at)
         end)
+        function row.SetText(value)
+            hint:SetText(value)
+            lines = select(2, value:gsub("\n", "")) + 1
+        end
+        row.SetText(text)
         row.region = hint
         return row
     end
 
-    local function Heading(y, text)
-        local heading = section:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        heading:SetPoint("TOPLEFT", 22, y)
+    -- A section starts with a large heading over a divider line.
+    local function Section(text)
+        local heading = content:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         heading:SetText(text)
-        local row = Row(y, y, {heading}, function(at)
+        local line = content:CreateTexture(nil, "ARTWORK")
+        line:SetColorTexture(1, 1, 1, 0.15)
+        line:SetSize(340, 1)
+        local row = Row({heading, line}, 48, function(at)
             heading:ClearAllPoints()
-            heading:SetPoint("TOPLEFT", 22, at)
+            heading:SetPoint("TOPLEFT", 18, at - 14)
+            line:ClearAllPoints()
+            line:SetPoint("TOPLEFT", 18, at - 36)
         end)
         row.region = heading
         return row
     end
 
-    section = pages.general.content
-    When(Checkbox("Lock tracker position", -10, "locked", true, false), OwnDisplay)
-    When(Checkbox("Show countdown only when refresh is due", -45, "counterMode", "refresh", "always"), OwnDisplay)
-    When(Checkbox("Hide outside combat", -80, "hideOutOfCombat", true, false), OwnDisplay)
-    -- The swing bar shows the fixed "Seal Timer" title instead.
-    When(Checkbox("Show seal name", -115, function() return addon.PartKey(db, "showSealName") end, true, false),
-        function() return OwnDisplay() and not IsSwing() end)
-    When(Checkbox("Show status text", -150, function() return addon.PartKey(db, "showStatusText") end, true, false),
-        OwnDisplay)
-    Slider("Refresh warning: ", -220, "threshold", 1, 30, 1, "%d seconds")
-    When(Slider("Display size: ", -275, "scale", 0.5, 2, 0.05, "%.2fx"), OwnDisplay)
-    When(ActionButton("Reset position and size", -310, 170, function()
-        addon.ResetLayout(db)
-        apply()
-        panel:Synchronize()
-    end), OwnDisplay)
-    When(Hint(-345, "Blizzard's Cooldown Manager shows your seal (see the\n"
-        .. "Layout page), so only the refresh warning time applies."), AlertsOnly)
-
-    -- Only the chosen layout's options appear, under a heading naming it.
-    section = pages.layout.content
-    Selector("Layout: ", -10, "displayStyle", addon.LayoutChoices)
-    Hint(-45, "Large icon: 52 px icon with a thin bar beneath.\n"
-        .. "Small icon with timer bar: 30 px icon and a long bar.\n"
-        .. "Essential Cooldowns icon: matches and attaches to Blizzard's bar.\n"
-        .. "Swing timer bar: matches Forever's main-hand swing timer.\n"
-        .. "Blizzard Cooldown Manager: Blizzard shows the seal; alerts only.")
-    local layoutHeading = When(Heading(-115, "Layout options"), OwnDisplay)
-    -- Same top as the first layout option, which this layout never shows.
-    When(Hint(-133, "Blizzard's Cooldown Manager displays your seal, so this\n"
-        .. "addon draws nothing. Add seals to the Cooldown Manager in\n"
-        .. "Blizzard's settings. The Alerts page sounds still play, and\n"
-        .. "the refresh warning time on the General page applies."), AlertsOnly)
+    -- Sections follow setup order: pick a layout, place it, choose what it
+    -- shows, set up each alert, then style it. Blizzard's Cooldown Manager
+    -- layout draws nothing, so only its alert sounds remain.
+    Selector("Layout: ", "displayStyle", addon.LayoutChoices)
+    local layoutHint = Hint("")
     local function IconLayout() return Style() == "icon" or Style() == "essential" end
     local function Essential() return Style() == "essential" end
     local function BarLayout() return Style() == "bar" or IsSwing() end
     -- Texture and countdown also style the thin bar under an icon layout.
     local function HasBar() return BarLayout() or (IconLayout() and addon.ShowsPart(db, "showIconBar")) end
-    When(Checkbox("Show duration bar under icon", -133, function() return addon.PartKey(db, "showIconBar") end,
-        true, false), IconLayout)
-    When(Slider("Essential icon size: ", -195, "cdmIconSize", 0, 80, 1, "%d px (0 follows Blizzard)"), Essential)
-    -- The Essential Cooldowns icon always snaps to Blizzard's bar; these place it.
-    When(Selector("Snap position: ", -220, "snapSide", addon.SnapSides), Essential)
-    When(Slider("Gap from bar: ", -275, "snapGap", 0, 20, 1, "%d px"), Essential)
-    When(Hint(-302, "The icon attaches to Blizzard's Essential Cooldowns bar,\n"
-        .. "follows it in Edit Mode, and cannot be dragged. If the bar\n"
-        .. "is unavailable, the saved position is used."), Essential)
-    When(Slider("Bar width: ", -375, "barWidth", 120, 360, 1, "%d px"), function() return Style() == "bar" end)
-    -- Edit Mode's range for Blizzard's swing timer.
-    When(Slider("Swing bar width: ", -430, "swingWidth", 213, 852, 1, "%d px"), IsSwing)
-    When(Selector("Bar texture: ", -465, "statusbar", function() return addon.MediaChoices("statusbar") end),
-        HasBar)
-    When(Checkbox("Bar counts down (starts full, drains right to left)", -500, "barCountdown", true, false),
-        HasBar)
 
-    section = pages.alerts.content
-    Heading(-10, "Refresh warning")
-    Checkbox("Play refresh warning sound", -28, "sound", true, false)
-    Checkbox("Refresh sound only in combat", -63, "refreshCombatOnly", true, false)
-    Selector("Refresh sound: ", -103, "soundChoice", addon.SoundOptions, function() addon.PlayWarning(db) end)
+    When(Section("Position & size"), OwnDisplay)
+    When(Checkbox("Lock tracker position", "locked", true, false), OwnDisplay)
+    When(Slider("Display size: ", "scale", 0.5, 2, 0.05, "%.2fx"), OwnDisplay)
+    When(Slider("Essential icon size: ", "cdmIconSize", 0, 80, 1, "%d px (0 follows Blizzard)"), Essential)
+    -- The Essential Cooldowns icon always snaps to Blizzard's bar; these place it.
+    When(Selector("Snap position: ", "snapSide", addon.SnapSides), Essential)
+    When(Slider("Gap from bar: ", "snapGap", 0, 20, 1, "%d px"), Essential)
+    When(Hint("The icon attaches to Blizzard's Essential Cooldowns bar,\n"
+        .. "follows it in Edit Mode, and cannot be dragged."), Essential)
+    When(Slider("Bar width: ", "barWidth", 120, 360, 1, "%d px"), function() return Style() == "bar" end)
+    -- Edit Mode's range for Blizzard's swing timer.
+    When(Slider("Swing bar width: ", "swingWidth", 213, 852, 1, "%d px"), IsSwing)
+    When(Slider("Swing bar height: ", "swingHeight", 15, 60, 1, "%d px"), IsSwing)
+    -- Copies width, height, and display size from Blizzard's bar in Edit Mode.
+    When(ActionButton("Match Blizzard's size", 170, function()
+        addon.MatchBlizzardSwingSize(db)
+        apply()
+        panel:Synchronize()
+    end), IsSwing)
+    When(ActionButton("Reset position and size", 170, function()
+        addon.ResetLayout(db)
+        apply()
+        panel:Synchronize()
+    end), OwnDisplay)
+
+    When(Section("What to show"), OwnDisplay)
+    -- The swing bar shows the fixed "Seal Timer" title instead.
+    When(Checkbox("Show seal name", function() return addon.PartKey(db, "showSealName") end, true, false),
+        function() return OwnDisplay() and not IsSwing() end)
+    When(Checkbox("Show status text", function() return addon.PartKey(db, "showStatusText") end, true, false),
+        OwnDisplay)
+    When(Checkbox("Show duration bar under icon", function() return addon.PartKey(db, "showIconBar") end,
+        true, false), IconLayout)
+    When(Checkbox("Show countdown only when refresh is due", "counterMode", "refresh", "always"), OwnDisplay)
+    When(Checkbox("Hide outside combat", "hideOutOfCombat", true, false), OwnDisplay)
+
+    -- Each alert keeps its timing, look, and sound together.
+    Section("Refresh warning")
+    Slider("Warning time: ", "threshold", 1, 30, 1, "%d seconds before the seal ends")
+    When(Selector("Warning color: ", "warningColor", addon.WarningColors), OwnDisplay)
+    Checkbox("Play refresh warning sound", "sound", true, false)
+    Checkbox("Refresh sound only in combat", "refreshCombatOnly", true, false)
+    Selector("Refresh sound: ", "soundChoice", addon.SoundOptions, function() addon.PlayWarning(db) end,
+        function() addon.PlayWarning(db) end)
+
+    Section("No seal active")
+    -- These change the tracker's look, which Blizzard's Cooldown Manager replaces.
+    When(Selector("Combat alert: ", "missingAlert", addon.MissingAlertChoices), OwnDisplay)
+    When(Checkbox("Show missing-seal text", "showMissingText", true, false), OwnDisplay)
+    When(Selector("Missing symbol: ", "missingSymbol", addon.MissingSymbols), OwnDisplay)
+    -- The swing bar has no icon to stand in for.
+    When(Selector("Placeholder icon: ", "missingIcon", addon.MissingIcons),
+        function() return OwnDisplay() and not IsSwing() end)
+    When(Checkbox("Hide tracker when no seal is active", "hideWhenMissing", true, false), OwnDisplay)
+    Checkbox("Play missing-seal sound", "missingSound", true, false)
+    -- The native display can only confirm a missing seal outside combat.
+    When(Checkbox("Missing sound only in combat", "missingCombatOnly", true, false),
+        function() return not addon.NativeDisplayActive end)
+    Selector("Missing sound: ", "missingSoundChoice", addon.SoundOptions,
+        function() addon.PlayWarning(db, "missing") end, function() addon.PlayWarning(db, "missing") end)
+    -- Both alerts play on one channel, so it follows the last sound choice.
     local channels = {}
     for _, channel in ipairs(addon.SoundChannels) do
         channels[#channels + 1] = {key = channel, label = channel}
     end
-    Selector("Audio channel: ", -138, "soundChannel", channels)
-    ActionButton("Test refresh sound", -173, 170, function() addon.PlayWarning(db) end)
-    Heading(-218, "When no seal is active")
-    -- These change the tracker's look, which Blizzard's Cooldown Manager replaces.
-    When(Selector("Combat alert: ", -238, "missingAlert", addon.MissingAlertChoices), OwnDisplay)
-    When(Checkbox("Hide tracker when no seal is active", -270, "hideWhenMissing", true, false), OwnDisplay)
-    When(Checkbox("Show missing-seal text", -305, "showMissingText", true, false), OwnDisplay)
-    When(Selector("Missing symbol: ", -343, "missingSymbol", addon.MissingSymbols), OwnDisplay)
-    -- The swing bar has no icon to stand in for.
-    When(Selector("Placeholder icon: ", -378, "missingIcon", addon.MissingIcons),
-        function() return OwnDisplay() and not IsSwing() end)
-    Checkbox("Play missing-seal sound", -410, "missingSound", true, false)
-    -- The native display can only confirm a missing seal outside combat.
-    When(Checkbox("Missing sound only in combat", -445, "missingCombatOnly", true, false),
-        function() return not addon.NativeDisplayActive end)
-    Selector("Missing sound: ", -485, "missingSoundChoice", addon.SoundOptions,
-        function() addon.PlayWarning(db, "missing") end)
-    ActionButton("Test missing sound", -520, 170, function() addon.PlayWarning(db, "missing") end)
-    local alertsHint = Hint(-560, "")
+    Selector("Audio channel: ", "soundChannel", channels)
+    local alertsHint = Hint("")
 
-    section = pages.appearance.content
-    -- Nothing of this addon's is drawn in the Blizzard Cooldown Manager layout.
-    When(Hint(-10, "Blizzard's Cooldown Manager shows your seal,\n"
-        .. "so appearance settings do not apply to this layout."), AlertsOnly)
-    When(Hint(-10, (useDropdowns and "Changes apply live." or "Changes apply live. Left/right-click choices to cycle.")
-        .. "\nFont size 0 uses the layout default."), OwnDisplay)
-    When(Selector("Font: ", -48, "font", function() return addon.MediaChoices("font") end), OwnDisplay)
-    When(Selector("Outline: ", -83, "outline", addon.OutlineChoices), OwnDisplay)
-    When(Checkbox("Text shadow", -113, "fontShadow", true, false), OwnDisplay)
-    When(Slider("Countdown font size: ", -178, "timerSize", 0, 40, 1, "%d px"), OwnDisplay)
-    When(Slider(function() return IsSwing() and "Label font size: " or "Seal name font size: " end,
-        -233, "nameSize", 0, 24, 1, "%d px"), OwnDisplay)
-    When(Selector("Border: ", -268, "border", function() return addon.MediaChoices("border") end), OwnDisplay)
-    -- The swing frame is Blizzard's art: Border only turns it on or off.
-    When(Selector("Border color: ", -303, "borderColor", addon.BorderColors),
-        function() return OwnDisplay() and not IsSwing() and db.border ~= "none" end)
-    When(Slider("Custom border thickness: ", -368, "borderSize", 1, 16, 1, "%d px"),
-        function() return OwnDisplay() and not IsSwing() and db.border ~= "none" and db.border ~= "default" end)
-    When(Selector("Warning color: ", -403, "warningColor", addon.WarningColors), OwnDisplay)
-    When(Hint(-440, "Installed SharedMedia choices appear automatically.\nMissing media uses the default appearance.\n"
-        .. "Warning color marks a due refresh and a missing seal.\nBar options are on the Layout page.\n"
-        .. "Only options for the chosen layout are shown."), OwnDisplay)
-
-    section = pages.presets.content
-    local presetHint = Hint(-10, "")
-    local presetButtons = {}
+    -- Presets come first as the quick choice; the controls below fine-tune.
+    When(Section("Style"), OwnDisplay)
+    local function HasPresets() return #addon.PresetChoicesFor(db) > 0 end
+    local presetHint = When(Hint(""), HasPresets)
+    -- Presets that suit the layout fill a three-column grid in order.
+    local presetButtons, presetRows = {}, 0
     for _, choice in ipairs(addon.PresetChoices) do
-        local preset = CreateFrame("Button", nil, section, "UIPanelButtonTemplate")
+        local preset = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
         preset:SetSize(106, 26)
         preset:SetText(choice.label)
         preset:SetScript("OnClick", function()
@@ -557,45 +595,7 @@ function addon.CreateSettings(db, apply)
         end)
         presetButtons[#presetButtons + 1] = {button = preset, choice = choice}
     end
-
-    -- Shows the rows that apply to the chosen layout and closes the gaps.
-    function panel:Relayout()
-        local swing = IsSwing()
-        for _, page in ipairs(pages) do
-            local offset, pageRows = 0, {}
-            for _, row in ipairs(rows) do
-                if row.page == page.content then pageRows[#pageRows + 1] = row end
-            end
-            for index, row in ipairs(pageRows) do
-                local shown = not row.when or row.when() == true
-                for _, region in ipairs(row.frames) do region:SetShown(shown) end
-                if shown then
-                    row.place(row.y + offset)
-                else
-                    local nextRow = pageRows[index + 1]
-                    offset = offset + (nextRow and row.top - nextRow.top or 0)
-                end
-            end
-            page.content:SetHeight(page.height - offset)
-        end
-        for _, choice in ipairs(addon.LayoutChoices) do
-            if choice.key == db.displayStyle then layoutHeading.region:SetText(choice.label .. " options") end
-        end
-        alertsHint.region:SetText((addon.NativeDisplayActive
-                and "The missing sound plays once outside combat after a\nseal ends, including one lost during combat.\n" or "")
-            .. "Both alerts share the audio channel. Installed\nSharedMedia sounds appear after the built-in ones.\n"
-            .. "Choosing a sound plays it. Tests play even when\nalerts are off or combat-only."
-            .. (addon.AlertsOnly(db) and ""
-                or "\nMissing-seal text also follows Show seal name and\nShow status text on the General page."))
-        if addon.AlertsOnly(db) then
-            presetHint.region:SetText("Blizzard's Cooldown Manager shows your seal,\n"
-                .. "so presets do not apply to this layout.")
-        else
-            presetHint.region:SetText("Presets replace only appearance settings.\n"
-                .. "Timing, sounds, position, and visibility are kept."
-                .. (swing and "\nOn the swing timer bar they change only text styling;\nthe bar keeps Blizzard's art." or ""))
-        end
-        -- Presets that suit the layout fill the grid in order.
+    local presetGrid = When(Row({}, function() return presetRows * 34 + 6 end, function(at)
         local shownPresets = {}
         for _, choice in ipairs(addon.PresetChoicesFor(db)) do shownPresets[choice.key] = true end
         local index = 0
@@ -605,13 +605,69 @@ function addon.CreateSettings(db, apply)
             if shown then
                 local column, row = index % 3, math.floor(index / 3)
                 entry.button:ClearAllPoints()
-                entry.button:SetPoint("TOPLEFT", 26 + column * 112, (swing and -64 or -50) - row * 34)
+                entry.button:SetPoint("TOPLEFT", 26 + column * 112, at - row * 34)
                 index = index + 1
             end
         end
+        presetRows = math.ceil(index / 3)
+    end), HasPresets)
+    function presetGrid.hide()
+        for _, entry in ipairs(presetButtons) do entry.button:Hide() end
+    end
+    When(Hint("Font size 0 uses the layout default."
+        .. (useDropdowns and "" or "\nLeft/right-click choices to cycle.")), OwnDisplay)
+    When(Selector("Font: ", "font", function() return addon.MediaChoices("font") end), OwnDisplay)
+    When(Selector("Outline: ", "outline", addon.OutlineChoices), OwnDisplay)
+    When(Checkbox("Text shadow", "fontShadow", true, false), OwnDisplay)
+    -- 0 shows the size the layout uses, so it does not read as an empty font.
+    local function FontSize(part)
+        return function(value)
+            if value > 0 then return string.format("%d px", value) end
+            local size = addon.LayoutFontSizes and addon.LayoutFontSizes[part]
+            return size and string.format("Default (%d px)", size) or "Default"
+        end
+    end
+    When(Slider("Countdown font size: ", "timerSize", 0, 40, 1, FontSize("timer")), OwnDisplay)
+    When(Slider(function() return IsSwing() and "Label font size: " or "Seal name font size: " end,
+        "nameSize", 0, 24, 1, FontSize("name")), OwnDisplay)
+    When(Selector("Border: ", "border", function() return addon.MediaChoices("border") end), OwnDisplay)
+    -- The swing frame is Blizzard's art: Border only turns it on or off.
+    When(Selector("Border color: ", "borderColor", addon.BorderColors),
+        function() return OwnDisplay() and not IsSwing() and db.border ~= "none" end)
+    When(Slider("Custom border thickness: ", "borderSize", 1, 16, 1, "%d px"),
+        function() return OwnDisplay() and not IsSwing() and db.border ~= "none" and db.border ~= "default" end)
+    When(Selector("Bar texture: ", "statusbar", function() return addon.MediaChoices("statusbar") end), HasBar)
+    When(Checkbox("Bar counts down (starts full, drains right to left)", "barCountdown", true, false), HasBar)
+    When(Hint("Installed SharedMedia choices appear automatically."), OwnDisplay)
+
+    -- Shows the rows that apply to the chosen layout and closes the gaps.
+    function panel:Relayout()
+        layoutHint.SetText(addon.LayoutDescriptions[db.displayStyle] or "")
+        alertsHint.SetText((addon.NativeDisplayActive
+                and "The missing sound plays once outside combat after a\nseal ends, including one lost during combat.\n" or "")
+            -- Cycling buttons stay silent; only a dropdown pick previews.
+            .. (useDropdowns and "Choosing a sound plays it. " or "")
+            .. "Test plays even when the\nalert is off or combat-only."
+            .. (addon.AlertsOnly(db) and ""
+                or "\nMissing-seal text also follows Show seal name and\nShow status text."))
+        presetHint.SetText("Presets change only the style settings below."
+            .. (IsSwing() and "\nOn the swing timer bar, Default restores Blizzard's\nswing timer look, fonts, and 0.0; the others change\nonly text and keep the bar's art. Match Blizzard's\nsize above copies its size." or ""))
+        local at = -10
+        for _, row in ipairs(rows) do
+            local shown = not row.when or row.when() == true
+            for _, region in ipairs(row.frames) do region:SetShown(shown) end
+            if shown then
+                row.place(at)
+                at = at - (type(row.height) == "function" and row.height() or row.height)
+            elseif row.hide then
+                row.hide()
+            end
+        end
+        content:SetHeight(10 - at)
     end
 
     function panel:Synchronize()
+        appliedStyle = db.displayStyle
         syncing = true
         for _, update in ipairs(controls) do update() end
         syncing = false
@@ -625,60 +681,66 @@ function addon.CreateSettings(db, apply)
         end
         self:Synchronize()
         apply()
+        TrackShown(self, true)
     end)
-    panel:SetHostedPages(true)
+    panel:SetScript("OnHide", function(self) TrackShown(self, false) end)
     panel:Hide()
     return panel
 end
 
-local settingsPanel, category, registered
+-- The AddOns options page and the movable window are separate views of the
+-- same saved settings; each refreshes from them when shown.
+local optionsPanel, settingsWindow, category, registered
 
 function addon.RegisterSettings(db, apply)
     if registered or (InCombatLockdown and InCombatLockdown()) then return end
     local modern = Settings and type(Settings.RegisterCanvasLayoutCategory) == "function"
         and type(Settings.RegisterAddOnCategory) == "function"
     if not modern and type(InterfaceOptions_AddCategory) ~= "function" then return end
-    if not settingsPanel then settingsPanel = addon.CreateSettings(db, apply) end
-    settingsPanel:SetEmbedded(true)
-    settingsPanel:ClearAllPoints()
-    local pages = settingsPanel.pages
+    optionsPanel = addon.CreateSettings(db, apply)
+    optionsPanel:SetEmbedded(true)
+    optionsPanel:ClearAllPoints()
     if modern then
-        category = Settings.RegisterCanvasLayoutCategory(settingsPanel, settingsPanel.name)
+        category = Settings.RegisterCanvasLayoutCategory(optionsPanel, optionsPanel.name)
         Settings.RegisterAddOnCategory(category)
-        local nested = type(Settings.RegisterCanvasLayoutSubcategory) == "function"
-        if nested then
-            for index = 2, #pages do
-                Settings.RegisterCanvasLayoutSubcategory(category, pages[index], pages[index].name)
-            end
-        end
-        settingsPanel:SetHostedPages(not nested)
     else
-        InterfaceOptions_AddCategory(settingsPanel)
-        for index = 2, #pages do
-            pages[index].parent = settingsPanel.name
-            InterfaceOptions_AddCategory(pages[index])
-        end
-        settingsPanel:SetHostedPages(false)
+        InterfaceOptions_AddCategory(optionsPanel)
     end
     registered = true
 end
 
-function addon.OpenSettings(db, apply)
+-- The movable window first opens at the right edge so the tracker stays
+-- visible, then wherever it was last dragged.
+local function PlaceWindow(window, saved)
+    window:ClearAllPoints()
+    if type(saved) == "table" and type(saved.point) == "string" and type(saved.relativePoint) == "string"
+        and addon.IsFiniteNumber(saved.x) and addon.IsFiniteNumber(saved.y) then
+        window:SetPoint(saved.point, UIParent, saved.relativePoint, saved.x, saved.y)
+    else
+        window:SetPoint("RIGHT", UIParent, "RIGHT", -60, 0)
+    end
+end
+
+function addon.OpenSettingsWindow(db, apply)
     if InCombatLockdown and InCombatLockdown() then
         DEFAULT_CHAT_FRAME:AddMessage("Pally Seals: Open settings after combat ends.")
         return
     end
-    addon.RegisterSettings(db, apply)
-    if category and Settings and type(Settings.OpenToCategory) == "function" then
-        Settings.OpenToCategory(category:GetID())
-    elseif registered and type(InterfaceOptionsFrame_OpenToCategory) == "function" then
-        InterfaceOptionsFrame_OpenToCategory(settingsPanel)
-    elseif not registered then
-        if not settingsPanel then
-            settingsPanel = addon.CreateSettings(db, apply)
-            table.insert(UISpecialFrames, "PallySealCooldownsSettings")
-        end
-        settingsPanel:Show()
-        settingsPanel:Synchronize()
+    if not settingsWindow then
+        settingsWindow = addon.CreateSettings(db, apply, "PallySealCooldownsSettings")
+        PlaceWindow(settingsWindow, db.settingsWindow)
+        table.insert(UISpecialFrames, "PallySealCooldownsSettings")
     end
+    settingsWindow:Show()
+    settingsWindow:Synchronize()
+end
+
+-- /psc and the minimap button toggle the movable window.
+function addon.OpenSettings(db, apply)
+    if settingsWindow and settingsWindow:IsShown() then
+        settingsWindow:Hide()
+        return
+    end
+    addon.RegisterSettings(db, apply)
+    addon.OpenSettingsWindow(db, apply)
 end

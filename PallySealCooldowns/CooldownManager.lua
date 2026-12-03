@@ -75,7 +75,7 @@ function addon.ResetLayout(db)
     if db.displayStyle == "bar" then
         db.barWidth = 188
     elseif db.displayStyle == "swing" then
-        db.swingWidth = addon.SwingDefaultWidth
+        db.swingWidth, db.swingHeight = addon.SwingDefaultWidth, addon.SwingDefaultHeight
     elseif db.displayStyle == "essential" then
         db.cdmIconSize, db.snapSide, db.snapGap = 0, "right", 1
     end

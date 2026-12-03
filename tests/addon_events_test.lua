@@ -3,6 +3,8 @@ local trackerFrame
 local animationPlays, animationStops = 0, 0
 local now, cooldownStart, cooldownDuration = 100, nil, nil
 local counterText, trackerShown, cooldownShown, barValue
+-- Hiding the tracker stops its animations in the client, so hides are counted.
+local trackerHides = 0
 local smallTexts, smallStrings = {}, {}
 local widget = {}
 setmetatable(widget, {__index = function(_, name)
@@ -55,7 +57,14 @@ CreateFrame = function(kind, name)
     end
     if name == "PallySealCooldownsFrame" then
         trackerFrame = setmetatable({Show = function() trackerShown = true end,
-            Hide = function() trackerShown = false end,
+            Hide = function()
+                trackerShown = false
+                trackerHides = trackerHides + 1
+            end,
+            SetShown = function(_, shown)
+                trackerShown = shown and true or false
+                if not shown then trackerHides = trackerHides + 1 end
+            end,
             ClearAllPoints = function(self) self.point = nil end,
             SetPoint = function(self, ...) self.point = {...} end,
             EnableMouse = function(self, enabled) self.mouse = enabled end,
@@ -229,7 +238,8 @@ assert(trackerShown == false)
 addon.CreateSettings = function(_, apply)
     PallySealCooldownsDB.hideOutOfCombat = false
     apply()
-    return {Show = function() end, Synchronize = function() end}
+    return {Show = function() end, Synchronize = function() end, IsShown = function() return false end,
+        ClearAllPoints = function() end, SetPoint = function() end}
 end
 SlashCmdList.PALLYSEALCOOLDOWNS("")
 assert(trackerShown == true, "Disabling combat-only visibility must show immediately")
@@ -802,4 +812,83 @@ assert(soundCount == missingBefore + 3, "A later seal rearms the warning")
 local resetDB = ReloadWithSettings({displayStyle = "essential", cdmIconSize = 40, snapGap = 9, scale = 1.5})
 SlashCmdList.PALLYSEALCOOLDOWNS("reset")
 assert(resetDB.cdmIconSize == 0 and resetDB.snapGap == 1 and resetDB.scale == 1, "/psc reset covers the layout")
+-- Slash commands that change settings refresh any open settings view.
+local realRefresh, refreshes = addon.RefreshSettings, 0
+addon.RefreshSettings = function() refreshes = refreshes + 1 end
+local changing = {"lock", "unlock", "sound", "sound", "style bar", "counter always", "warn 7.6", "scale 1", "reset"}
+for _, command in ipairs(changing) do SlashCmdList.PALLYSEALCOOLDOWNS(command) end
+assert(refreshes == #changing, "Every setting a slash command changes shows in open settings")
+assert(resetDB.threshold == 8, "/psc warn uses whole seconds, like the Warning time slider")
+SlashCmdList.PALLYSEALCOOLDOWNS("status")
+SlashCmdList.PALLYSEALCOOLDOWNS("warn 99")
+assert(refreshes == #changing and resetDB.threshold == 8, "Rejected or read-only commands change nothing")
+addon.RefreshSettings = realRefresh
+-- While settings are open out of combat, the tracker loops a sample seal drawn
+-- with the addon's own widgets in place of the native display.
+local previewStates = {}
+addon.CreateNativeDisplay = function()
+    return {
+        Apply = function() end,
+        UpdateCombat = function() end,
+        SetPreview = function(_, on) previewStates[#previewStates + 1] = on end,
+    }
+end
+lockdown = false
+now = 5000
+local previewDB = ReloadWithSettings({hideOutOfCombat = true, hideWhenMissing = true, sound = true,
+    refreshCombatOnly = false, missingSound = true, missingCombatOnly = false})
+scripts.OnUpdate(widget, 0.5)
+assert(not trackerShown, "Hidden out of combat before settings open")
+local previewSounds, previewPlays = soundCount, animationPlays
+smallTexts = {}
+addon.SetSettingsPreview(true)
+local hidesDuringSample = trackerHides
+assert(previewStates[#previewStates] == true, "The sample replaces the native widgets")
+assert(trackerShown, "The sample shows even when the tracker hides out of combat")
+assert(cooldownStart == 5000 and cooldownDuration == 30 and cooldownShown, "The sample runs a 30 second swipe")
+assert(counterText == "30" and smallTexts["Seal 20154"] and smallTexts.SAMPLE, "The sample is labeled")
+now = 5026
+scripts.OnUpdate(widget, 0.5)
+assert(counterText == "4.0" and smallTexts["REFRESH SEAL"], "The sample reaches the refresh warning")
+assert(soundCount == previewSounds, "The sample never plays sounds")
+now = 5031
+scripts.OnUpdate(widget, 0.5)
+assert(counterText == addon.MissingSymbol(previewDB) and not cooldownShown, "The sample then has no seal")
+assert(animationPlays == previewPlays and trackerShown,
+    "The sample's missing seal has no combat alert covering the border")
+assert(trackerHides == hidesDuringSample,
+    "Hide outside combat never hides the sample, which would stop its combat alert")
+assert(soundCount == previewSounds, "The sample's missing seal plays no sound")
+now = 5034
+scripts.OnUpdate(widget, 0.5)
+assert(cooldownStart == 5034 and counterText == "30", "The sample loops")
+previewDB.missingAlert = "glow"
+scripts.OnUpdate(widget, 0.5)
+assert(counterText == addon.MissingSymbol(previewDB) and animationPlays == previewPlays + 1,
+    "A new combat alert choice jumps to the missing seal and shows the alert")
+now = 5038
+scripts.OnUpdate(widget, 0.5)
+assert(cooldownStart == 5038 and counterText == "30", "The sample loops after showing the alert")
+now = 5069
+scripts.OnUpdate(widget, 0.5)
+assert(counterText == addon.MissingSymbol(previewDB) and animationPlays == previewPlays + 1,
+    "The alert shows only once per change")
+previewDB.threshold = 30
+now = 5070
+scripts.OnUpdate(widget, 0.5)
+assert(cooldownDuration == 40, "The sample outlasts a long warning time")
+previewDB.threshold = 5
+scripts.OnEvent(widget, "PLAYER_REGEN_DISABLED")
+assert(previewStates[#previewStates] == false, "Combat ends the sample")
+scripts.OnEvent(widget, "PLAYER_REGEN_ENABLED")
+assert(previewStates[#previewStates] == true, "The sample resumes after combat while settings stay open")
+SlashCmdList.PALLYSEALCOOLDOWNS("style blizzard")
+assert(previewStates[#previewStates] == false, "No sample when Blizzard's Cooldown Manager shows the seal")
+SlashCmdList.PALLYSEALCOOLDOWNS("style icon")
+assert(previewStates[#previewStates] == true)
+addon.SetSettingsPreview(false)
+assert(previewStates[#previewStates] == false, "Closing settings restores the native widgets")
+scripts.OnUpdate(widget, 0.5)
+assert(not trackerShown, "Closing settings restores the hidden tracker")
+assert(soundCount == previewSounds, "No sound played throughout the sample")
 io.write("Native missing-seal sound regression tests passed.\n")

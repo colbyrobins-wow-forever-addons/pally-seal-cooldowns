@@ -66,6 +66,125 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-02: Settings sample border and swing bar defaults
+
+- The settings sample's no-seal phase played the combat-alert glow, which
+  covered the border being styled. The sample now shows the plain missing seal;
+  the alert plays for one no-seal phase only after **Combat alert** changes,
+  jumping straight to it. Real combat alerts are unchanged.
+- Swing timer bar fonts: with **Font**, **Outline**, and sizes at their
+  defaults, the label and timer copy the font file, size, and outline of
+  `SwingTimerMainHandFrame`'s own texts, read live (a number such as the idle
+  0.0 is the timer, words such as "Main Hand" the label, blank texts are
+  skipped), falling back to `GameFontHighlightSmall`. Applies to the sample and
+  the native display.
+- Removed the **Swing Timer** preset. On the swing layout, **Default** restores
+  Blizzard's look in full (atlas fill and frame, fonts, fill growing, white
+  0.0); other presets keep the art. No preset changes size: a new **Match
+  Blizzard's size** button under the swing bar sliders copies width, height,
+  and display size from `SwingTimerMainHandFrame` (426 x 30 at 1 if missing).
+- Font size sliders at 0 read "Default (N px)", N being the size the layout's
+  text uses (`addon.LayoutFontSizes`, recorded in `ApplyLayout`).
+- `/psc status` on the swing layout lists Blizzard's bar size, scale, and each
+  text's font next to this bar's.
+- Removed a stray `66` before a comment in `Settings.lua` that broke loading.
+- Local: Docker checks passed (luacheck, all Lua suites, Python tests, TOC
+  check). In game: accepted by the user on 2026-12-02 (sample border, swing
+  bar fonts and size, presets, font size sliders).
+- Committed on 2026-12-02 together with the two entries below; no version
+  change.
+
+### 2026-12-01: Settings wiring review
+
+- Traced every saved setting from its control to where the tracker and native
+  display read it and where it is repaired on load. Fixed:
+  - Native display: returning **Font**, **Outline**, or a font size to the game
+    default now restores the missing-seal status text, the swing bar's "Seal
+    Timer" label, and the native REFRESH SEAL text; before, they kept the
+    previous font until `/reload`.
+  - With the native display and **Hide outside combat** on, the settings sample
+    was hidden and reshown on every update, which can stop its combat-alert
+    glow and bounce. It now stays shown.
+  - Presets keep **Warning color**, which now sits with the refresh warning
+    rather than in Style (presets used to reset it to red).
+  - Open settings views refresh after `/psc` commands that change settings
+    (lock, sound, style, counter, warn, scale, reset) and after a change in the
+    other view; before, they showed stale values and layout rows.
+  - `/psc warn` rounds to whole seconds like the Warning time slider; `/psc`
+    help lists `style`. Bar layout without the Cooldown Manager bar atlas
+    resets its fill when the texture returns to the default. The sound hint
+    promises a preview on selection only where dropdowns provide one.
+- Local: `scripts/check.ps1` passed (luacheck, all Lua suites, Python tests,
+  TOC check); each new regression test was confirmed to fail without its fix.
+  In game, pending: font and outline reset on the native display (including
+  the swing label and REFRESH SEAL), the sample's combat alert with Hide
+  outside combat on, and `/psc lock` or `/psc style bar` updating the open
+  settings window.
+- Committed on 2026-12-02 with the entry above; no version change.
+
+### 2026-11-30: One-page settings
+
+- Settings are one scrolling page instead of a General category with Layout,
+  Alerts, Appearance, and Presets sub-pages (or tabs in the standalone window).
+  **Layout** is the first choice, with a short description of the chosen
+  layout, followed in setup order by **Position & size**, **What to show**,
+  **Refresh warning**, **No seal active**, and **Style**. Layout-specific
+  options sit in those sections (widths and Essential snapping under Position
+  & size, the icon bar toggle under What to show, bar texture and countdown
+  under Style). Rows that do not apply are hidden and the rows below close the
+  gap; with the **Blizzard Cooldown Manager** layout only the two alert
+  sections remain, without their visual rows.
+- Each alert keeps its timing, look, and sound together: **Warning time**
+  (renamed from Refresh warning) and **Warning color** lead Refresh warning.
+  Each sound choice has a **Test** button beside it in place of the separate
+  test rows; **Audio channel** sits once at the end of No seal active. Presets
+  lead Style, ahead of the fine controls. Help text is shorter. Rows stack by
+  height instead of fixed offsets.
+- Blizzard's options window cannot move and covers the tracker, so `/psc` and
+  the minimap button now toggle the addon's own movable window. It first opens
+  at the right edge and reopens where it was last dragged (saved as
+  `settingsWindow`). The AddOns options page remains, with an **Open movable
+  window** button that closes Blizzard's options and opens it.
+- The movable window uses Blizzard's portrait frame (`PortraitFrameTemplate`,
+  as on the spellbook): title bar, close button, a seal icon portrait, and the
+  settings in a dark inset below the portrait. Clients without that template
+  get the classic dialog frame (gold `UI-DialogBox-Border` and header banner).
+  The AddOns page keeps no frame of its own.
+- New **Swing Timer** style preset, shown only for the swing timer bar layout,
+  so the bar matches Blizzard's main-hand swing timer in width, height, text,
+  and shading: default style (including the atlas fill and frame, which other
+  presets keep as chosen), the bar filling up as time passes, and the idle
+  timer's white 0.0 as the missing symbol. Width, height, and display size are
+  copied from `SwingTimerMainHandFrame` as sized in Edit Mode (its size and
+  effective scale relative to UIParent), clamped to the settings' ranges;
+  Blizzard's 426 x 30 at size 1 when that frame is unavailable. Warning and
+  sound settings are unchanged. The label stays "Seal Timer" (user's choice).
+- New **Swing bar height** setting (`swingHeight`, 15-60 px, default 30) under
+  Position & size for the swing layout; the bar was fixed at 30 px. Reset
+  position and size restores it.
+- While any settings view is open out of combat, the tracker loops a sample
+  seal (30 s, or warning time + 10 s; then 4 s with no seal), marked SAMPLE,
+  even if Hide outside combat or Hide tracker when no seal would hide it. It
+  shows the refresh warning and the combat alert, plays no sounds (real alerts
+  still follow the real seal), ends on combat entry, and resumes after combat.
+  With the native display, the native widgets are hidden by alpha and the
+  sample uses the addon's own widgets, so it may differ slightly from the
+  native look. No sample for the Blizzard Cooldown Manager layout.
+- Local: `scripts/check.ps1` passed (luacheck, all Lua suites including the
+  rewritten settings test, Python tests, TOC check). In game, pending: spacing
+  and scrolling of the one page in the AddOns settings canvas and the
+  standalone `/psc` window, dropdown and Test button alignment (dropdowns
+  narrow to 170 px beside Test), whether "&" renders in "Position & size",
+  every layout's visible rows, presets grid, and switching layouts while the
+  page is open. Also pending: dragging and reopening the movable window, the
+  Open movable window button closing Blizzard's options, Escape, the window's
+  frame (portrait icon, title, inset spacing, scroll bar inside the inset), the
+  sample seal in each layout (and how closely it matches the native display),
+  the sample ending on combat entry, and the real tracker returning on close.
+- Committed on 2026-12-02 with the entries above; no version change. README
+  and CurseForge description still describe the old sub-pages; update them
+  with the release.
+
 ### 2026-11-26: Carried forward from 0.1.27
 
 - Published `v0.1.27` by tag. GitHub Actions passed on `main` and the tag

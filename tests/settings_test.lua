@@ -30,6 +30,10 @@ local function Widget(kind, parent)
             return function(self, value) self.enabled = value end
         elseif name == "SetParent" then
             return function(self, value) self.parent = value end
+        elseif name == "IsShown" then
+            return function(self) return self.shown end
+        elseif name == "GetPoint" then
+            return function(self) return unpack(rawget(self, "point") or {}) end
         elseif name == "GetParent" then
             return function(self) return rawget(self, "parent") end
         elseif name == "SetupMenu" then
@@ -65,7 +69,7 @@ local applied = 0
 local panel = addon.CreateSettings(db, function() applied = applied + 1 end)
 panel:Synchronize()
 assert(applied == 0, "Opening settings must not change stored values")
-local pages = panel.pages
+local content = panel.content
 
 -- Controls are found by visible label so layout order can change freely.
 local function Label(widget)
@@ -83,78 +87,99 @@ local function Find(kind, prefix)
     end
     error("Missing " .. kind .. ": " .. prefix)
 end
-local function PageOf(widget)
-    while widget and not rawget(widget, "content") do widget = widget.parent end
-    return widget and widget.key
-end
 local function Click(check, value)
     check.value = value
     check.scripts.OnClick(check)
 end
+-- The top edge of a control: sliders sit 25 px below their label.
+local function Top(widget)
+    return widget.point[3] + (widget.kind == "Slider" and 25 or 0)
+end
 
--- Five pages: General is the category itself; the others become sub-pages.
-local expectedPages = {{"general", "General"}, {"layout", "Layout"}, {"alerts", "Alerts"},
-    {"appearance", "Appearance"}, {"presets", "Presets"}}
-assert(#pages == #expectedPages, "Settings must provide five pages")
-for index, expected in ipairs(expectedPages) do
-    assert(pages[index].key == expected[1] and pages[index].name == expected[2])
-    assert(pages[expected[1]] == pages[index], "Pages are reachable by key")
-end
-local placement = {
-    {"CheckButton", "Lock tracker position", "general"},
-    {"CheckButton", "Show countdown only when refresh is due", "general"},
-    {"CheckButton", "Hide outside combat", "general"},
-    {"CheckButton", "Show seal name", "general"},
-    {"CheckButton", "Show status text", "general"},
-    {"Slider", "Refresh warning: ", "general"},
-    {"Slider", "Display size: ", "general"},
-    {"Button", "Reset position and size", "general"},
-    {"Button", "Layout: ", "layout"},
-    {"CheckButton", "Show duration bar under icon", "layout"},
-    {"Slider", "Essential icon size: ", "layout"},
-    {"Slider", "Bar width: ", "layout"},
-    {"Slider", "Swing bar width: ", "layout"},
-    {"Button", "Bar texture: ", "layout"},
-    {"CheckButton", "Bar counts down", "layout"},
-    {"Button", "Snap position: ", "layout"},
-    {"Slider", "Gap from bar: ", "layout"},
-    {"Button", "Combat alert: ", "alerts"},
-    {"CheckButton", "Hide tracker when no seal is active", "alerts"},
-    {"CheckButton", "Show missing-seal text", "alerts"},
-    {"Button", "Missing symbol: ", "alerts"},
-    {"Button", "Placeholder icon: ", "alerts"},
-    {"CheckButton", "Play refresh warning sound", "alerts"},
-    {"CheckButton", "Refresh sound only in combat", "alerts"},
-    {"Button", "Refresh sound: ", "alerts"},
-    {"Button", "Audio channel: ", "alerts"},
-    {"Button", "Test refresh sound", "alerts"},
-    {"CheckButton", "Play missing-seal sound", "alerts"},
-    {"CheckButton", "Missing sound only in combat", "alerts"},
-    {"Button", "Missing sound: ", "alerts"},
-    {"Button", "Test missing sound", "alerts"},
-    {"Button", "Font: ", "appearance"},
-    {"Button", "Outline: ", "appearance"},
-    {"CheckButton", "Text shadow", "appearance"},
-    {"Slider", "Countdown font size: ", "appearance"},
-    {"Slider", "Seal name font size: ", "appearance"},
-    {"Button", "Border: ", "appearance"},
-    {"Button", "Border color: ", "appearance"},
-    {"Slider", "Custom border thickness: ", "appearance"},
-    {"Button", "Warning color: ", "appearance"},
+-- One scrolling page: the layout choice first, then every section in order.
+local order = {
+    {"Button", "Layout: "},
+    {"CheckButton", "Lock tracker position"},
+    {"Slider", "Display size: "},
+    {"Button", "Reset position and size"},
+    {"CheckButton", "Show seal name"},
+    {"CheckButton", "Show status text"},
+    {"CheckButton", "Show duration bar under icon"},
+    {"CheckButton", "Show countdown only when refresh is due"},
+    {"CheckButton", "Hide outside combat"},
+    {"Slider", "Warning time: "},
+    {"Button", "Warning color: "},
+    {"CheckButton", "Play refresh warning sound"},
+    {"CheckButton", "Refresh sound only in combat"},
+    {"Button", "Refresh sound: "},
+    {"Button", "Combat alert: "},
+    {"CheckButton", "Show missing-seal text"},
+    {"Button", "Missing symbol: "},
+    {"Button", "Placeholder icon: "},
+    {"CheckButton", "Hide tracker when no seal is active"},
+    {"CheckButton", "Play missing-seal sound"},
+    {"CheckButton", "Missing sound only in combat"},
+    {"Button", "Missing sound: "},
+    {"Button", "Audio channel: "},
+    {"Button", "Default"},
+    {"Button", "Font: "},
+    {"Button", "Outline: "},
+    {"CheckButton", "Text shadow"},
+    {"Slider", "Countdown font size: "},
+    {"Slider", "Seal name font size: "},
+    {"Button", "Border: "},
+    {"Button", "Border color: "},
+    {"Slider", "Custom border thickness: "},
+    {"Button", "Bar texture: "},
+    {"CheckButton", "Bar counts down"},
 }
+local borderBefore, iconBarBefore = db.border, db.showIconBar
+db.displayStyle, db.border, db.showIconBar = "icon", "solid", true
+panel:Synchronize()
+assert(Top(Find("Button", "Layout: ")) == -10, "The layout choice is the first setting")
+local previous
+for _, entry in ipairs(order) do
+    local widget = Find(entry[1], entry[2])
+    assert(widget.parent == content, entry[2] .. " is on the one settings page")
+    assert(widget.shown, entry[2] .. " is shown for the large icon")
+    assert(not previous or Top(widget) < previous, entry[2] .. " follows the setting before it")
+    previous = Top(widget)
+end
 for _, choice in ipairs(addon.PresetChoices) do
-    placement[#placement + 1] = {"Button", choice.label, "presets"}
+    assert(Find("Button", choice.label).parent == content, choice.label .. " preset is on the one page")
 end
-for _, entry in ipairs(placement) do
-    assert(PageOf(Find(entry[1], entry[2])) == entry[3], entry[2] .. " belongs on " .. entry[3])
+-- A sound choice's Test button sits beside it.
+local function TestBeside(selector)
+    for _, widget in ipairs(widgets) do
+        local point = rawget(widget, "point")
+        if widget.kind == "Button" and widget.value == "Test" and point and point[2] == selector then
+            return widget
+        end
+    end
+    error("Missing Test button")
 end
+local function HeadingTop(label)
+    for _, widget in ipairs(widgets) do
+        if widget.kind == "Region" and widget.parent == content and widget.value == label and widget.shown then
+            return widget.point[3]
+        end
+    end
+end
+previous = 0
+for _, label in ipairs({"Position & size", "What to show", "Refresh warning", "No seal active", "Style"}) do
+    local top = HeadingTop(label)
+    assert(top and top < previous, label .. " section follows the one before it")
+    previous = top
+end
+db.border, db.showIconBar = borderBefore, iconBarBefore
+panel:Synchronize()
 local counts = {}
 for _, widget in ipairs(widgets) do
     counts[widget.kind] = (counts[widget.kind] or 0) + 1
 end
 assert(counts.EditBox == counts.Slider, "Every slider has a value box")
-assert(counts.CheckButton == 14 and counts.Slider == 9, "No controls are lost in the split")
-assert(counts.ScrollFrame == 5, "Each page scrolls independently")
+assert(counts.CheckButton == 14 and counts.Slider == 10, "No controls are lost")
+assert(counts.ScrollFrame == 1, "All settings share one scrolling page")
 
 -- General page.
 local lock = Find("CheckButton", "Lock tracker position")
@@ -193,7 +218,7 @@ panel:Synchronize()
 assert(hide.value == true, "Combat visibility preference must be restored")
 Click(hide, false)
 assert(db.hideOutOfCombat == false)
-Find("Slider", "Refresh warning: "):SetValue(8)
+Find("Slider", "Warning time: "):SetValue(8)
 Find("Slider", "Display size: "):SetValue(1.25)
 assert(db.threshold == 8 and db.scale == 1.25)
 Click(Find("CheckButton", "Show seal name"), false)
@@ -273,9 +298,9 @@ assert(db.warningColor == "red")
 -- Alerts page: sounds.
 local soundButton = Find("Button", "Refresh sound: ")
 local channelButton = Find("Button", "Audio channel: ")
-local refreshPreview = Find("Button", "Test refresh sound")
+local refreshPreview = TestBeside(soundButton)
 local missingButton = Find("Button", "Missing sound: ")
-local missingPreview = Find("Button", "Test missing sound")
+local missingPreview = TestBeside(missingButton)
 soundButton.scripts.OnClick()
 channelButton.scripts.OnClick()
 assert(db.soundChoice == "whisper" and db.soundChannel == "SFX")
@@ -467,7 +492,7 @@ assert(not db.fontShadow)
 for _, widget in ipairs(widgets) do
     if widget.kind == "Region" and type(widget.value) == "string"
         and widget.value:find("Installed SharedMedia", 1, true) then
-        assert(widget.parent == pages.appearance.content, "Appearance help must scroll with controls")
+        assert(widget.parent == content, "Appearance help must scroll with controls")
     end
 end
 
@@ -482,7 +507,7 @@ assert(db.border == "tooltip" and db.borderColor == "gold")
 Preset("Paladin Pink")
 assert(db.font == "arial" and db.borderColor == "pink")
 assert(Find("Button", "Border color: ").value:find("Paladin pink", 1, true),
-    "Presets refresh appearance controls on the other page")
+    "Presets refresh the appearance controls")
 Preset("Clean Text")
 assert(db.border == "none" and db.timerSize == 16)
 Preset("Default")
@@ -495,14 +520,8 @@ local function Choose(style)
     db.displayStyle = style
     panel:Synchronize()
 end
-local layoutHeading
-for _, widget in ipairs(widgets) do
-    if widget.kind == "Region" and widget.parent == pages.layout.content
-        and type(widget.value) == "string" and widget.value:find(" options$") then layoutHeading = widget end
-end
 db.showIconBar, db.border = true, "solid"
 Choose("icon")
-assert(layoutHeading.value == "Large icon options")
 assert(Shown("CheckButton", "Show duration bar under icon") and not Shown("Slider", "Essential icon size: "))
 assert(not Shown("Slider", "Bar width: ") and Shown("Button", "Bar texture: "),
     "Icon layouts keep texture options for their thin bar")
@@ -513,7 +532,7 @@ assert(not Shown("Button", "Bar texture: ") and not Shown("CheckButton", "Bar co
     "Hiding the icon bar hides its options immediately")
 Click(Find("CheckButton", "Show duration bar under icon"), true)
 Choose("essential")
-assert(layoutHeading.value == "Essential Cooldowns icon options" and Shown("Slider", "Essential icon size: "))
+assert(Shown("Slider", "Essential icon size: "))
 assert(Shown("Button", "Snap position: ") and Shown("Slider", "Gap from bar: "),
     "Snap placement belongs to the Essential Cooldowns icon")
 -- The same checkboxes control the Essential icon's own values, off by default.
@@ -545,10 +564,11 @@ assert(db.displayStyle == "essential" and essentialBar.value == false,
     "Choosing a layout refreshes its checkboxes")
 Choose("bar")
 assert(Shown("Slider", "Bar width: ") and not Shown("CheckButton", "Show duration bar under icon"))
-assert(Shown("Slider", "Bar width: ") and Find("Slider", "Bar width: ").point[3] == -158,
-    "Bar width moves up into the space of the hidden icon options")
+assert(Top(Find("Slider", "Bar width: ")) == Top(Find("Slider", "Display size: ")) - 60,
+    "Bar width moves up into the space of the hidden Essential options")
+assert(Top(Find("CheckButton", "Show countdown only")) == Top(Find("CheckButton", "Show status text")) - 35,
+    "What to show closes the gap left by the icon bar option")
 Choose("swing")
-assert(layoutHeading.value == "Swing timer bar options")
 assert(Shown("Slider", "Swing bar width: ") and not Shown("Slider", "Bar width: "),
     "The swing bar has its own wider range")
 assert(Shown("Button", "Bar texture: ") and Shown("CheckButton", "Bar counts down"))
@@ -556,6 +576,24 @@ local swingSlider = Find("Slider", "Swing bar width: ")
 local barBeforeSwing = db.barWidth
 swingSlider:SetValue(500)
 assert(db.swingWidth == 500 and db.barWidth == barBeforeSwing, "Swing width is separate from Bar width")
+assert(Shown("Slider", "Swing bar height: ") and Top(Find("Slider", "Swing bar height: ")) == Top(swingSlider) - 60,
+    "Swing bar height follows the width")
+Find("Slider", "Swing bar height: "):SetValue(40)
+assert(db.swingHeight == 40, "Swing bar height applies")
+-- Match Blizzard's size sits under the swing sliders and copies the live bar.
+local matchSize = Find("Button", "Match Blizzard's size")
+assert(Shown("Button", "Match Blizzard's size")
+    and Top(matchSize) == Top(Find("Slider", "Swing bar height: ")) - 60,
+    "Match Blizzard's size follows the swing height")
+local realMatch = addon.MatchBlizzardSwingSize
+addon.MatchBlizzardSwingSize = function(target) target.swingWidth, target.swingHeight, target.scale = 450, 32, 1.1 end
+matchSize.scripts.OnClick()
+addon.MatchBlizzardSwingSize = realMatch
+assert(db.swingWidth == 450 and db.swingHeight == 32 and db.scale == 1.1
+    and Find("Slider", "Swing bar width: ").value == 450, "Match Blizzard's size applies and updates the sliders")
+Find("Slider", "Swing bar width: "):SetValue(500)
+Find("Slider", "Swing bar height: "):SetValue(40)
+Find("Slider", "Display size: "):SetValue(1)
 -- Width sliders step by 1 px with arrows and take a typed value.
 local function Beside(slider)
     local found = {}
@@ -640,8 +678,16 @@ db.cdmIconSize = iconBefore
 local timerFine = Beside(Find("Slider", "Countdown font size: "))
 local timerBefore = db.timerSize
 db.timerSize = 0
+addon.LayoutFontSizes = {timer = 14}
 panel:Synchronize()
+assert(Label(Find("Slider", "Countdown font size: ")) == "Countdown font size: Default (14 px)",
+    "A font size of 0 names the layout's real size")
+addon.LayoutFontSizes = nil
+panel:Synchronize()
+assert(Label(Find("Slider", "Countdown font size: ")) == "Countdown font size: Default",
+    "Without a measured size, 0 still reads as the default")
 timerFine[">"].scripts.OnClick(timerFine[">"])
+assert(Label(Find("Slider", "Countdown font size: ")) == "Countdown font size: 8 px")
 assert(db.timerSize == 8, "Font sizes jump from 0 to 8 px")
 db.timerSize = timerBefore
 panel:Synchronize()
@@ -653,8 +699,8 @@ assert(not Shown("Button", "Placeholder icon: ") and Shown("Button", "Missing sy
 assert(not Shown("Button", "Border color: ") and not Shown("Slider", "Custom border thickness: "))
 assert(Shown("Button", "Border: ") and Shown("Button", "Warning color: "))
 assert(Find("Slider", "Label font size: "), "The name size slider names the swing label")
-assert(Find("Button", "Warning color: ").point[3] == -403 + 100,
-    "Warning color closes the gap left by both border options")
+assert(Top(Find("Button", "Bar texture: ")) == Top(Find("Button", "Border: ")) - 35,
+    "Bar texture closes the gap left by both border options")
 assert(not Shown("Button", "Classic Gold") and not Shown("Button", "Paladin Pink"))
 assert(not Shown("Button", "Snap position: ") and not Shown("Slider", "Gap from bar: "),
     "Snapping is not offered for the swing bar")
@@ -673,73 +719,109 @@ assert(not Shown("Button", "Snap position: ") and not Shown("Slider", "Gap from 
 
 -- Blizzard Cooldown Manager layout: Blizzard shows the seal, so only the sound
 -- alerts and the refresh warning time apply.
-local function HintShown(page, text)
+local function TextShown(text)
     for _, widget in ipairs(widgets) do
-        if widget.kind == "Region" and widget.parent == pages[page].content and widget.shown
+        if widget.kind == "Region" and widget.parent == content and widget.shown
             and type(widget.value) == "string" and widget.value:find(text, 1, true) then return widget end
     end
 end
-assert(not HintShown("layout", "draws nothing"), "Other layouts do not show the alerts-only note")
+assert(not TextShown("draws nothing"), "Other layouts do not show the alerts-only note")
+assert(TextShown("A 52 px icon"), "The chosen layout is described under the layout choice")
 db.showIconBar = true
 Choose("blizzard")
-assert(not layoutHeading.shown and HintShown("layout", "draws nothing"),
+local alertsOnlyNote = TextShown("draws nothing")
+assert(alertsOnlyNote and not TextShown("A 52 px icon"),
     "The layout explains that Blizzard's Cooldown Manager shows the seal")
+assert(alertsOnlyNote.point[3] == -45, "The note sits directly under the layout choice")
 for _, hidden in ipairs({{"CheckButton", "Lock tracker position"}, {"CheckButton", "Hide outside combat"},
     {"CheckButton", "Show countdown only"}, {"CheckButton", "Show seal name"}, {"CheckButton", "Show status text"},
     {"Slider", "Display size: "}, {"Button", "Reset position and size"},
     {"CheckButton", "Show duration bar under icon"}, {"Button", "Bar texture: "}, {"CheckButton", "Bar counts down"},
     {"Slider", "Essential icon size: "}, {"Slider", "Bar width: "}, {"Slider", "Swing bar width: "},
+    {"Slider", "Swing bar height: "}, {"Button", "Match Blizzard's size"},
     {"Button", "Combat alert: "}, {"CheckButton", "Hide tracker when no seal"},
     {"CheckButton", "Show missing-seal text"}, {"Button", "Missing symbol: "}, {"Button", "Placeholder icon: "},
     {"Button", "Font: "}, {"Button", "Border: "}, {"Button", "Warning color: "}, {"Button", "Minimal"}}) do
     assert(not Shown(hidden[1], hidden[2]), hidden[2] .. " does not apply when nothing is drawn")
 end
-for _, kept in ipairs({{"Slider", "Refresh warning: "}, {"CheckButton", "Play refresh warning sound"},
+for _, label in ipairs({"Position & size", "What to show", "Style"}) do
+    assert(not HeadingTop(label), label .. " section is hidden when nothing is drawn")
+end
+for _, kept in ipairs({{"Slider", "Warning time: "}, {"CheckButton", "Play refresh warning sound"},
     {"CheckButton", "Refresh sound only in combat"}, {"Button", "Refresh sound: "}, {"Button", "Audio channel: "},
-    {"Button", "Test refresh sound"}, {"CheckButton", "Play missing-seal sound"},
+    {"CheckButton", "Play missing-seal sound"},
     {"CheckButton", "Missing sound only in combat"}, {"Button", "Missing sound: "},
-    {"Button", "Test missing sound"}}) do
+}) do
     assert(Shown(kept[1], kept[2]), kept[2] .. " stays available for the alerts")
 end
-local warningSlider = Find("Slider", "Refresh warning: ")
-assert(warningSlider.point[3] == -35, "The warning time moves to the top of General")
+assert(TestBeside(Find("Button", "Refresh sound: ")).shown and TestBeside(Find("Button", "Missing sound: ")).shown,
+    "Test buttons stay with their sounds")
+assert(HeadingTop("Refresh warning") == -45 - 52 - 14, "Refresh warning follows the layout note")
+local warningSlider = Find("Slider", "Warning time: ")
+assert(Top(warningSlider) == HeadingTop("Refresh warning") - 34, "The warning time leads the refresh alert")
+assert(Top(Find("CheckButton", "Play refresh warning sound")) == Top(warningSlider) - 60,
+    "Refresh sounds close the gap left by the warning color")
 warningSlider:SetValue(12)
 assert(db.threshold == 12, "The refresh warning time can be changed in this layout")
 warningSlider:SetValue(8)
-local generalNote = HintShown("general", "only the refresh warning time applies")
-assert(generalNote and generalNote.point[3] == -65, "The General note sits below the warning time")
-assert(Find("CheckButton", "Play missing-seal sound").point[3] == -238,
+assert(Top(Find("CheckButton", "Play missing-seal sound")) == HeadingTop("No seal active") - 34,
     "Missing-seal sounds close the gap left by the visual options")
-assert(HintShown("appearance", "do not apply") and HintShown("presets", "do not apply"))
 assert(#addon.PresetChoicesFor(db) == 0, "No preset applies to the alerts-only layout")
 Choose("icon")
-assert(layoutHeading.shown and Shown("Button", "Combat alert: ") and Shown("Button", "Font: "),
+assert(Shown("Button", "Combat alert: ") and Shown("Button", "Font: "),
     "Leaving the layout restores the tracker options")
-assert(not HintShown("general", "only the refresh warning time applies"))
-assert(Find("CheckButton", "Play missing-seal sound").point[3] == -410)
+assert(HeadingTop("Position & size") and HeadingTop("What to show") and HeadingTop("Style"))
+assert(Top(Find("CheckButton", "Play missing-seal sound")) < Top(Find("Button", "Placeholder icon: ")))
 
--- Standalone window hosts every page behind tabs.
-local tabs = {}
+-- No tabs or sub-pages: showing the one page refreshes it and applies live settings.
 for _, widget in ipairs(widgets) do
-    if widget.kind == "Button" and rawget(widget, "key") then tabs[#tabs + 1] = widget end
+    assert(not (widget.kind == "Button" and rawget(widget, "key")), "Settings have no page tabs")
 end
-assert(#tabs == 5 and panel.hosted, "Standalone window shows page tabs")
-for index, page in ipairs(pages) do
-    assert(page.parent == panel and tabs[index].key == page.key and tabs[index].value == page.name)
-    assert(page.shown == (index == 1), "Standalone window opens on General")
-end
-assert(tabs[1].enabled == false and tabs[2].enabled == true)
-tabs[3].scripts.OnClick()
-for index, page in ipairs(pages) do
-    assert(page.shown == (index == 3), "Tabs show only the selected page")
-end
-assert(tabs[3].enabled == false and tabs[1].enabled == true)
 local before = applied
-pages.appearance.scripts.OnShow(pages.appearance)
-assert(applied == before + 1, "Showing a sub-page refreshes it and applies live settings")
+panel.scripts.OnShow(panel)
+assert(applied == before + 1, "Showing settings refreshes them and applies live settings")
+
+-- Any shown settings view turns on the tracker's sample seal.
+local previews = {}
+addon.SetSettingsPreview = function(wanted) previews[#previews + 1] = wanted end
+panel.scripts.OnShow(panel)
+assert(previews[#previews] == true, "Showing settings starts the sample seal")
+panel.scripts.OnHide(panel)
+assert(previews[#previews] == false, "Hiding settings ends the sample seal")
+
+-- Changes made elsewhere refresh every open view: the other view, or a slash command.
+local second = addon.CreateSettings(db, function() applied = applied + 1 end)
+local function FindIn(view, kind, prefix)
+    for _, widget in ipairs(widgets) do
+        local label = widget.kind == kind and widget.parent == view.content and Label(widget)
+        if type(label) == "string" and label:sub(1, #prefix) == prefix then return widget end
+    end
+    error("Missing " .. kind .. ": " .. prefix)
+end
+local firstLock, secondLock = FindIn(panel, "CheckButton", "Lock tracker"), FindIn(second, "CheckButton", "Lock tracker")
+db.locked, db.displayStyle = true, "icon"
+panel.scripts.OnShow(panel)
+second.scripts.OnShow(second)
+Click(firstLock, false)
+assert(db.locked == false and secondLock.value == false, "A change in one view refreshes the other")
+db.locked, db.displayStyle = true, "bar"
+addon.RefreshSettings()
+assert(firstLock.value == true and secondLock.value == true, "A slash command's change shows in open views")
+assert(FindIn(second, "Slider", "Bar width: ").shown and not FindIn(second, "CheckButton", "Show duration bar").shown,
+    "A slash command's layout change relayouts open views")
+second.scripts.OnHide(second)
+db.locked = false
+addon.RefreshSettings()
+assert(secondLock.value == true and firstLock.value == false, "Closed views are left alone")
+panel.scripts.OnHide(panel)
+db.displayStyle = "icon"
+panel:Synchronize()
+-- Cycling buttons stay silent, so their help does not promise a preview.
+local alertHelp = TextShown("Test plays even when")
+assert(alertHelp and not alertHelp.value:find("Choosing a sound", 1, true))
 
 local registrations, opened, registeredPanel = 0, nil, nil
-local subcategories = {}
+local subcategories = 0
 local combat = true
 local rootCategory = {GetID = function() return 123 end}
 InCombatLockdown = function() return combat end
@@ -749,9 +831,8 @@ Settings = {
         registeredPanel = value
         return rootCategory
     end,
-    RegisterCanvasLayoutSubcategory = function(parent, frame, name)
-        assert(parent == rootCategory, "Sub-pages nest under the addon category")
-        subcategories[#subcategories + 1] = {frame = frame, name = name}
+    RegisterCanvasLayoutSubcategory = function()
+        subcategories = subcategories + 1
         return {}
     end,
     RegisterAddOnCategory = function() registrations = registrations + 1 end,
@@ -764,58 +845,96 @@ combat = false
 addon.RegisterSettings(db, apply)
 addon.RegisterSettings(db, apply)
 assert(registrations == 1 and registeredPanel.embedded, "Register one native AddOns category")
-assert(#subcategories == 4, "Register four native sub-pages")
-local nativePages = registeredPanel.pages
-for index, sub in ipairs(subcategories) do
-    assert(sub.frame == nativePages[index + 1] and sub.name == nativePages[index + 1].name)
-    assert(sub.frame.shown == false, "Native sub-pages stay hidden until selected")
-end
-assert(not registeredPanel.hosted and nativePages[1].shown, "Category page shows General only")
-for _, widget in ipairs(widgets) do
-    if widget.kind == "Button" and rawget(widget, "key") and widget.parent == registeredPanel then
-        assert(widget.shown == false, "Tabs are hidden when sub-pages are native")
+assert(subcategories == 0 and registeredPanel.content, "Every setting is on the category's own page")
+
+-- /psc and the minimap button open the movable window, not Blizzard's options.
+-- The newest movable window (the first CreateSettings panel is not one).
+local function Window()
+    for index = #widgets, 1, -1 do
+        local widget = widgets[index]
+        if widget.kind == "Frame" and rawget(widget, "content") and not widget.embedded
+            and widget ~= panel then return widget end
     end
 end
+db.settingsWindow = nil
 addon.OpenSettings(db, apply)
-assert(opened == 123, "Slash/minimap route to the native category ID")
+local window = Window()
+assert(opened == nil and window and window.shown, "Slash/minimap open the movable window")
+assert(window ~= registeredPanel and window.content ~= registeredPanel.content,
+    "The window and the AddOns page are separate views")
+assert(window.point[1] == "RIGHT" and window.point[3] == "RIGHT",
+    "The window first opens at the right edge, clear of the tracker")
+assert(UISpecialFrames[#UISpecialFrames] == "PallySealCooldownsSettings", "Escape closes the window")
+addon.OpenSettings(db, apply)
+assert(not window.shown, "Slash/minimap toggle the window closed")
+-- Dragging the window saves where it was left.
+window.scripts.OnDragStop(window)
+assert(db.settingsWindow and db.settingsWindow.point == "RIGHT" and db.settingsWindow.x == -60)
+window.point = {"TOPLEFT", UIParent, "TOPLEFT", 40, -30}
+window.scripts.OnDragStop(window)
+assert(db.settingsWindow.point == "TOPLEFT" and db.settingsWindow.x == 40 and db.settingsWindow.y == -30)
+-- Dragging the AddOns page saves nothing.
+registeredPanel.point = {"CENTER", UIParent, "CENTER", 1, 2}
+registeredPanel.scripts.OnDragStop(registeredPanel)
+assert(db.settingsWindow.point == "TOPLEFT", "Only the movable window saves a position")
 
--- A settings API without sub-categories keeps the tabs inside the one page.
+-- The AddOns page offers the movable window and closes Blizzard's options.
+local detach
+for _, widget in ipairs(widgets) do
+    if widget.kind == "Button" and widget.value == "Open movable window" and widget.parent == registeredPanel then
+        detach = widget
+    end
+end
+assert(detach and detach.shown, "The AddOns page offers the movable window")
+for _, widget in ipairs(widgets) do
+    if widget.kind == "Button" and widget.value == "Open movable window" and widget.parent == window then
+        assert(not widget.shown, "The window does not offer itself")
+    end
+end
+local hidden
+SettingsPanel = {IsShown = function() return true end}
+HideUIPanel = function(frame) hidden = frame end
+detach.scripts.OnClick(detach)
+assert(hidden == SettingsPanel and window.shown, "The button swaps Blizzard's options for the window")
+SettingsPanel, HideUIPanel = nil, nil
+window:Hide()
+
+-- A new session reopens the window where it was dragged.
 assert(loadfile("PallySealCooldowns/Settings.lua"))("PallySealCooldowns", addon)
-Settings.RegisterCanvasLayoutSubcategory = nil
-addon.RegisterSettings(db, apply)
-assert(registeredPanel.embedded and registeredPanel.hosted, "Tabs remain without sub-categories")
+addon.OpenSettings(db, apply)
+local reopened = Window()
+assert(reopened.point[1] == "TOPLEFT" and reopened.point[4] == 40 and reopened.point[5] == -30,
+    "The window reopens where it was dragged")
+db.settingsWindow = {point = "TOPLEFT", relativePoint = "TOPLEFT", x = 0 / 0, y = 1}
+assert(loadfile("PallySealCooldowns/Settings.lua"))("PallySealCooldowns", addon)
+addon.OpenSettings(db, apply)
+assert(Window() ~= reopened and Window().point[1] == "RIGHT", "An invalid saved position falls back to the right edge")
+combat = true
+local combatMessage
+DEFAULT_CHAT_FRAME = {AddMessage = function(_, text) combatMessage = text end}
+assert(loadfile("PallySealCooldowns/Settings.lua"))("PallySealCooldowns", addon)
+before = #widgets
+addon.OpenSettings(db, apply)
+assert(#widgets == before and combatMessage:find("after combat", 1, true), "Settings do not open in combat")
+DEFAULT_CHAT_FRAME = nil
+combat = false
 
--- Older clients nest the sub-pages through the legacy category API.
+-- Older clients register the one page through the legacy category API.
 assert(loadfile("PallySealCooldowns/Settings.lua"))("PallySealCooldowns", addon)
 Settings = nil
 local legacy = {}
 InterfaceOptions_AddCategory = function(value) legacy[#legacy + 1] = value end
-InterfaceOptionsFrame_OpenToCategory = function(value) opened = value end
 addon.RegisterSettings(db, apply)
-addon.OpenSettings(db, apply)
-local legacyPanel = legacy[1]
-assert(#legacy == 5 and legacyPanel.embedded and opened == legacyPanel)
-for index = 2, 5 do
-    assert(legacy[index] == legacyPanel.pages[index] and legacy[index].parent == legacyPanel.name,
-        "Legacy sub-pages name the addon category as parent")
-end
-assert(not legacyPanel.hosted)
+assert(#legacy == 1 and legacy[1].embedded)
 
--- Without either API, provide a standalone view and later reuse it for registration.
+-- Without either API, the movable window still opens.
 assert(loadfile("PallySealCooldowns/Settings.lua"))("PallySealCooldowns", addon)
-InterfaceOptions_AddCategory, InterfaceOptionsFrame_OpenToCategory = nil, nil
+InterfaceOptions_AddCategory = nil
 before = #widgets
 addon.OpenSettings(db, apply)
 local standalone = widgets[before + 1]
-assert(standalone and not standalone.embedded and standalone.hosted)
-legacy = {}
-InterfaceOptions_AddCategory = function(value) legacy[#legacy + 1] = value end
-addon.RegisterSettings(db, apply)
-assert(legacy[1] == standalone and standalone.embedded, "Late registration reuses the existing view")
-assert(#legacy == 5 and not standalone.hosted and pages ~= standalone.pages)
-for index = 2, 5 do
-    assert(standalone.pages[index].shown == false, "Late registration hides hosted sub-pages")
-end
+assert(standalone and not standalone.embedded and standalone.shown)
+addon.SetSettingsPreview = nil
 -- Native dropdowns replace click-cycling where the client has the template.
 assert(not panel.usesDropdowns, "Clients without the dropdown template keep cycling buttons")
 DoesTemplateExist = function(name) return name == "WowStyle1DropdownTemplate" end
@@ -879,11 +998,14 @@ ddPanel:Synchronize()
 assert(soundDrop.defaultText == "Removed (unavailable)" and not Selected(Menu(soundDrop)),
     "Unavailable saved media is named, not silently replaced")
 assert(ddb.soundChoice == "media:Removed")
+local styleHelp, soundHelp
 for _, widget in ipairs(widgets) do
-    if widget.kind == "Region" and type(widget.value) == "string" and widget.value:find("^Changes apply live")
-        and widget.parent == ddPanel.pages.appearance.content then
-        assert(not widget.value:find("Left/right", 1, true), "Dropdown help does not mention cycling")
+    if widget.kind == "Region" and type(widget.value) == "string" and widget.parent == ddPanel.content then
+        if widget.value:find("^Font size 0") then styleHelp = widget.value end
+        if widget.value:find("Test plays even when", 1, true) then soundHelp = widget.value end
     end
 end
+assert(styleHelp and not styleHelp:find("Left/right", 1, true), "Dropdown help does not mention cycling")
+assert(soundHelp and soundHelp:find("Choosing a sound plays it", 1, true), "Dropdown picks preview sounds")
 DoesTemplateExist = nil
 io.write("Settings interaction tests passed.\n")

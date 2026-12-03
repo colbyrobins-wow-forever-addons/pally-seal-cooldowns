@@ -22,6 +22,11 @@ local snapped = false
 local worldEntered = false
 local snapWarned = false
 local appliedIconSize
+-- previewWanted: a settings view is open. previewing: the sample seal is shown.
+local previewWanted, previewing, previewStart, previewSwipe = false, false, 0, nil
+-- The sample plays the combat alert only after the alert setting changes,
+-- since its glow covers the border being styled.
+local previewAlertKey, previewAlertUntil = nil, 0
 
 local function Message(text)
     DEFAULT_CHAT_FRAME:AddMessage("|cffffd36aPally Seals:|r " .. text)
@@ -64,7 +69,7 @@ local function ApplyPosition()
     if ApplyLayout then ApplyLayout() end
     if nativeDisplay then
         nativeDisplay:Apply(db)
-        HideLegacyDisplay()
+        if not previewing then HideLegacyDisplay() end
         pendingNativeSettings = false
     end
 end
@@ -202,9 +207,11 @@ ApplyLayout = function()
         title:SetPoint("LEFT", bar, "LEFT", 10, 0)
         title:SetWidth(width - 65)
         title:SetFontObject("GameFontHighlightSmall")
+        addon.MatchSwingFont(title, "label")
         title:SetTextColor(1, 1, 1)
         title:SetJustifyH("LEFT")
         timer:SetFontObject("GameFontHighlightSmall")
+        addon.MatchSwingFont(timer, "timer")
         timer:SetPoint("RIGHT", bar, "RIGHT", -10, 0)
         status:SetFontObject("GameFontNormalSmall")
         status:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 6, -5)
@@ -223,6 +230,9 @@ ApplyLayout = function()
         if nativeBar then
             bar:SetStatusBarTexture(nativeBar.file)
             bar:GetStatusBarTexture():SetAtlas("UI-HUD-CoolDownManager-Bar")
+        else
+            -- Otherwise a previous layout's or texture's fill would remain.
+            bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
         end
         barBackground:Show()
         title:SetPoint("LEFT", bar, "LEFT", 5, 0)
@@ -264,6 +274,11 @@ ApplyLayout = function()
         status:SetFontObject("GameFontNormalSmall")
         status:SetJustifyH("CENTER")
     end
+    -- The sizes a font size of 0 uses in this layout, shown by the sliders.
+    local _, nameDefault = title:GetFont()
+    local _, timerDefault = timer:GetFont()
+    addon.LayoutFontSizes = {name = nameDefault and math.floor(nameDefault + 0.5),
+        timer = timerDefault and math.floor(timerDefault + 0.5)}
     addon.ApplyFont(title, db, db.nameSize)
     addon.ApplyFont(timer, db, db.timerSize)
     addon.ApplyFont(status, db, 0)
@@ -285,7 +300,9 @@ ApplyLayout = function()
 end
 
 local function UpdateMissingAlert(state)
-    local shouldPlay = inCombat and state == "missing" and not accessRestricted
+    -- The sample seal shows the combat alert briefly after its setting changes.
+    local shouldPlay = state == "missing" and (previewing and GetTime() < previewAlertUntil
+        or not previewing and inCombat and not accessRestricted)
     if shouldPlay == missingAlertPlaying then return end
     missingAlertPlaying = shouldPlay
     if shouldPlay then
@@ -384,11 +401,40 @@ local function SetTitle(text)
     title:SetText(db.displayStyle == "swing" and addon.SwingLabel or text)
 end
 
+-- While settings are open out of combat, the tracker loops a sample seal so
+-- changes can be seen without casting: a full seal, its refresh warning, then
+-- a few seconds with no seal. Sounds still follow the real seal.
+local previewMissingSeconds = 4
+local function PreviewDuration()
+    -- The warning starts partway through, whatever the warning time.
+    return math.max(30, db.threshold + 10)
+end
+local function PreviewAura(now)
+    local duration = PreviewDuration()
+    -- A new combat alert choice jumps to the missing seal to show it once.
+    if db.missingAlert ~= previewAlertKey then
+        previewAlertKey = db.missingAlert
+        previewStart = now - duration
+        previewAlertUntil = now + previewMissingSeconds
+    end
+    local elapsed = (now - previewStart) % (duration + previewMissingSeconds)
+    if elapsed >= duration then return nil end
+    local sample = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(20154)
+    return {
+        name = addon.IsReadable(sample) and type(sample) == "string" and sample or "Seal of Righteousness",
+        icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(20154)
+            or "Interface\\Icons\\Ability_ThunderBolt",
+        duration = duration,
+        expirationTime = now - elapsed + duration,
+    }
+end
+
 local function Render()
     if nativeDisplay then
         nativeDisplay:UpdateCombat(inCombat)
-        -- An alerts-only frame is invisible but must keep polling.
-        frame:SetShown(addon.AlertsOnly(db) or not db.hideOutOfCombat or inCombat)
+        -- An alerts-only frame is invisible but must keep polling. The sample
+        -- stays shown: hiding it each update would stop its alert animations.
+        frame:SetShown(addon.AlertsOnly(db) or previewing or not db.hideOutOfCombat or inCombat)
         -- Native widgets own presentation, but successful casts still provide
         -- a refresh deadline when combat aura timing is unavailable. Confirmed
         -- removals clear activeAura; an unobservable early removal can leave
@@ -407,17 +453,18 @@ local function Render()
                 UpdateSoundAlerts("missing")
             end
         end
-        return
-    end
-    local state, remaining
-    if activeAura then
-        state, remaining = addon.GetState(activeAura.duration,
-            activeAura.expirationTime, GetTime(), db.threshold)
-        if state == "missing" and activeAura.estimated then state = "restricted" end
+        -- The sample seal is drawn with this addon's own widgets.
+        if not previewing then return end
     else
-        state = accessRestricted and "restricted" or "missing"
+        local state
+        if activeAura then
+            state = addon.GetState(activeAura.duration, activeAura.expirationTime, GetTime(), db.threshold)
+            if state == "missing" and activeAura.estimated then state = "restricted" end
+        else
+            state = accessRestricted and "restricted" or "missing"
+        end
+        UpdateSoundAlerts(state)
     end
-    UpdateSoundAlerts(state)
     if addon.AlertsOnly(db) then
         -- Blizzard's Cooldown Manager shows the seal; only the sounds above apply.
         -- Keep the invisible frame shown so its OnUpdate keeps polling.
@@ -425,19 +472,42 @@ local function Render()
         frame:Show()
         return
     end
+    local aura, restricted = activeAura, accessRestricted
+    if previewing then aura, restricted = PreviewAura(GetTime()), false end
+    local state, remaining
+    if aura then
+        state, remaining = addon.GetState(aura.duration, aura.expirationTime, GetTime(), db.threshold)
+        if state == "missing" and aura.estimated then state = "restricted" end
+    else
+        state = restricted and "restricted" or "missing"
+    end
     title:SetShown(addon.ShowsPart(db, "showSealName") or db.displayStyle == "swing")
     status:SetShown(addon.ShowsPart(db, "showStatusText"))
-    if (db.hideOutOfCombat and not inCombat) or (state == "missing" and db.hideWhenMissing) then
+    -- The sample stays visible so hidden states can still be styled.
+    if not previewing and ((db.hideOutOfCombat and not inCombat) or (state == "missing" and db.hideWhenMissing)) then
         UpdateMissingAlert("active")
         frame:Hide()
         return
     end
     frame:Show()
+    if previewing then
+        -- Restart the swipe only when a new sample cycle begins.
+        local start = aura and (state == "active" or state == "refresh") and aura.expirationTime - aura.duration
+        if start ~= previewSwipe then
+            previewSwipe = start
+            if start then
+                cooldown:SetCooldown(start, aura.duration)
+                cooldown:Show()
+            else
+                cooldown:Hide()
+            end
+        end
+    end
     bar:SetMinMaxValues(0, 1)
     bar:SetValue(0)
     status:SetText("")
-    if not activeAura then
-        if accessRestricted then
+    if not aura then
+        if restricted then
             SetTitle("Seal status unavailable")
             timer:SetText("?")
             status:SetText("Beta API restricted")
@@ -452,9 +522,9 @@ local function Render()
         icon:SetTexture(addon.MissingIconPath(db))
         return
     end
-    SetTitle(activeAura.name)
-    icon:SetTexture(activeAura.icon)
-    if state == "restricted" and activeAura.estimated then
+    SetTitle(aura.name)
+    icon:SetTexture(aura.icon)
+    if state == "restricted" and aura.estimated then
         cooldown:Hide()
     end
     SetVisualState(state)
@@ -470,8 +540,10 @@ local function Render()
         timer:SetText(addon.MissingSymbol(db))
         status:SetText("REFRESH SEAL")
     else
-        if activeAura.estimated then status:SetText("ESTIMATED TIMER") end
-        local fraction = remaining / activeAura.duration
+        if aura.estimated then status:SetText("ESTIMATED TIMER") end
+        -- Marks the sample, in the status text's place.
+        if previewing and state == "active" then status:SetText("SAMPLE") end
+        local fraction = remaining / aura.duration
         bar:SetValue(db.barCountdown and fraction or 1 - fraction)
         if state == "refresh" then bar:SetStatusBarColor(addon.WarningRGB(db))
         else bar:SetStatusBarColor(addon.ActiveBarRGB(db)) end
@@ -512,7 +584,8 @@ local function ScanAuras(addedSeal)
             .. " uncertain=" .. tostring(combatLookupUncertain)
             .. " resolved=" .. addon.DebugAura(activeAura))
     end
-    cooldown:Hide()
+    -- The sample seal owns the swipe while settings are open.
+    if not previewing then cooldown:Hide() end
     if activeAura then
         if not activeAura.estimated and addon.IsFiniteNumber(activeAura.duration)
             and activeAura.duration > 0 then
@@ -520,7 +593,7 @@ local function ScanAuras(addedSeal)
         end
         local state = addon.GetState(activeAura.duration,
             activeAura.expirationTime, GetTime(), db.threshold)
-        if state == "active" or state == "refresh" then
+        if (state == "active" or state == "refresh") and not previewing then
             cooldown:SetCooldown(activeAura.expirationTime - activeAura.duration,
                 activeAura.duration)
             if not nativeDisplay then cooldown:Show() end
@@ -542,6 +615,34 @@ frame:SetScript("OnUpdate", function(_, elapsed)
     Render()
 end)
 
+-- The sample shows only out of combat, where nothing real needs the tracker,
+-- and not when Blizzard's Cooldown Manager shows the seal instead.
+local function UpdatePreview()
+    local wanted = previewWanted and not inCombat and not addon.AlertsOnly(db)
+    if wanted == previewing then return end
+    previewing = wanted
+    previewStart, previewSwipe = GetTime(), nil
+    previewAlertKey, previewAlertUntil = db.missingAlert, 0
+    if nativeDisplay then
+        -- Native widgets show only real auras, so draw the sample with ours.
+        nativeDisplay:SetPreview(wanted)
+        if wanted then
+            for _, region in ipairs({icon, overlay, bar, cooldown}) do region:Show() end
+            ApplyLayout()
+        else
+            HideLegacyDisplay()
+        end
+    end
+    if not wanted then UpdateMissingAlert("active") end
+    -- Restores the real seal's swipe and redraws.
+    ScanAuras()
+end
+
+function addon.SetSettingsPreview(wanted)
+    previewWanted = wanted
+    if db then UpdatePreview() end
+end
+
 -- Blizzard relayouts its bar often; re-apply only when the matched size changes.
 -- Position needs no work here because the snap anchor follows the bar natively.
 local function RefreshCooldownViewer()
@@ -551,6 +652,8 @@ end
 
 local function ApplySettings()
     ApplyPosition()
+    -- A layout change can start or end the sample.
+    UpdatePreview()
     Render()
 end
 
@@ -574,8 +677,10 @@ SlashCmdList.PALLYSEALCOOLDOWNS = function(input)
     elseif command == "lock" or command == "unlock" then
         db.locked = command == "lock"
         ApplyPosition()
+        addon.RefreshSettings()
     elseif command == "sound" then
         db.sound = not db.sound
+        addon.RefreshSettings()
         Message("Refresh sound " .. (db.sound and "enabled." or "disabled."))
     elseif command == "style" then
         argument = argument:lower()
@@ -585,8 +690,9 @@ SlashCmdList.PALLYSEALCOOLDOWNS = function(input)
             return
         end
         db.displayStyle = argument
-        ApplyPosition()
-        Render()
+        -- Also starts or ends the settings sample for the new layout.
+        ApplySettings()
+        addon.RefreshSettings()
     elseif command == "counter" then
         argument = argument:lower()
         if argument ~= "always" and argument ~= "refresh" then
@@ -596,6 +702,7 @@ SlashCmdList.PALLYSEALCOOLDOWNS = function(input)
         db.counterMode = argument
         if nativeDisplay then ApplyPosition() end
         Render()
+        addon.RefreshSettings()
         Message(argument == "refresh" and "Countdown appears at the refresh warning threshold."
             or "Countdown is always visible.")
     elseif command == "warn" or command == "scale" then
@@ -606,11 +713,14 @@ SlashCmdList.PALLYSEALCOOLDOWNS = function(input)
             Message(command .. " requires a number from " .. minimum .. " to " .. maximum .. ".")
             return
         end
-        if command == "warn" then db.threshold = value else db.scale = value end
+        -- Whole seconds, like the Warning time slider.
+        if command == "warn" then db.threshold = math.floor(value + 0.5) else db.scale = value end
         ApplyPosition()
+        addon.RefreshSettings()
     elseif command == "reset" then
         addon.ResetLayout(db)
         ApplyPosition()
+        addon.RefreshSettings()
     elseif command == "status" then
         local version, build, _, interface = GetBuildInfo()
         Message(string.format("Client %s / build %s / interface %s; aura API %s.",
@@ -618,8 +728,19 @@ SlashCmdList.PALLYSEALCOOLDOWNS = function(input)
         Message("Essential Cooldowns bar " .. (addon.CooldownViewer() and "found" or "not found")
             .. (db.displayStyle == "essential" and ("; snap " .. (snapped and "active" or "inactive")
                 .. "; icon size " .. addon.IconLayoutSize(db)) or "") .. ".")
+        if db.displayStyle == "swing" then
+            -- Compares the swing bar with Blizzard's to show what differs.
+            for _, line in ipairs(addon.DescribeBlizzardSwing()) do Message(line) end
+            local width, height = frame:GetSize()
+            local titlePath, titleSize, titleFlags = title:GetFont()
+            local timerPath, timerSize, timerFlags = timer:GetFont()
+            Message(string.format("This bar: %s x %s, scale %s; label %s %s %s; timer %s %s %s.",
+                tostring(width), tostring(height), tostring(db.scale), tostring(titlePath), tostring(titleSize),
+                tostring(titleFlags), tostring(timerPath), tostring(timerSize), tostring(timerFlags)))
+        end
     else
-        Message("/psc unlock | lock | warn 5 | counter refresh/always | sound | scale 1 | reset | status | debug | native")
+        Message("/psc unlock | lock | style icon/bar/essential/swing/blizzard | warn 5 | counter refresh/always"
+            .. " | sound | scale 1 | reset | status | debug | native")
     end
 end
 
@@ -762,6 +883,7 @@ frame:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
             addon.DebugRecord(db, "combat", "enter previous=" .. addon.DebugAura(activeAura))
         end
         inCombat = true
+        UpdatePreview()
         ScanAuras()
         Render()
     elseif event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ENTERING_WORLD" then
@@ -781,6 +903,7 @@ frame:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
             ApplyPosition()
         end
         inCombat = event == "PLAYER_ENTERING_WORLD" and UnitAffectingCombat("player") == true
+        UpdatePreview()
         ScanAuras()
     elseif event == "EDIT_MODE_LAYOUTS_UPDATED" or event == "COOLDOWN_VIEWER_DATA_LOADED" then
         addon.WatchCooldownViewer(RefreshCooldownViewer)

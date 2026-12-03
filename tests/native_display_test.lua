@@ -22,10 +22,17 @@ C_StringUtil = {CreateNumericRuleFormatter = function()
 end}
 CreateColor = function(...) return {...} end
 C_UnitAuras = setmetatable({}, {__index = function() error("No aura state queries allowed") end})
+-- Font strings keep a set font until a font object resets them, like the client.
+local fontStrings = {}
 local function Widget(kind)
-    return setmetatable({kind = kind}, {__index = function(_, key)
-        if key == "GetFont" then return function() return "default.ttf", 12, "" end end
-        if key == "SetFont" then return function() return true end end
+    local created = setmetatable({kind = kind}, {__index = function(_, key)
+        if key == "GetFont" then return function(self)
+            local font = rawget(self, "font")
+            if font then return font[1], font[2], font[3] end
+            return "default.ttf", 12, ""
+        end end
+        if key == "SetFont" then return function(self, ...) self.font = {...} return true end end
+        if key == "SetFontObject" then return function(self) self.font = nil end end
         if key == "GetFrameLevel" then return function() return 1 end end
         if key == "GetWidth" or key == "GetHeight" or key == "GetSize"
             or key == "GetEffectiveScale" or key == "GetText" or key == "IsShown" then
@@ -89,6 +96,8 @@ local function Widget(kind)
         if key == "Play" then return function(self) self.plays = (rawget(self, "plays") or 0) + 1 end end
         return function() end
     end})
+    if kind == "CreateFontString" then fontStrings[#fontStrings + 1] = created end
+    return created
 end
 C_CurveUtil = {CreateColorCurve = function() return Widget("Curve") end}
 CreateFrame = function(kind, _, _, template)
@@ -320,6 +329,21 @@ assert(display:Apply(db) and display.missing.timer.text == "0.0")
 assert(SameColor(display.missing.timer.color, 1, 1, 1), "Zero time is white, not the warning color")
 db.missingSymbol = "bang"
 assert(display:Apply(db) and display.missing.timer.color[2] ~= 1, "The symbol keeps the warning color")
+-- Returning to the game default font, outline, and sizes restores every text,
+-- including the status, swing label, and REFRESH SEAL texts.
+for _, style in ipairs({"icon", "swing"}) do
+    db.displayStyle = style
+    db.font, db.outline, db.timerSize, db.nameSize = "arial", "THICKOUTLINE", 20, 14
+    assert(display:Apply(db))
+    db.font, db.outline, db.timerSize, db.nameSize = "default", "default", 0, 0
+    assert(display:Apply(db))
+    for _, fontString in ipairs(fontStrings) do
+        local path, size, flags = fontString:GetFont()
+        assert(path == "default.ttf" and size == 12 and flags == "",
+            "Default font settings restore every native text: " .. style)
+    end
+end
+db.displayStyle = "icon"
 failGroup = true
 assert(addon.CreateNativeDisplay(root, db, Message) == nil)
 assert(messages[#messages]:find("using estimated tracker", 1, true))

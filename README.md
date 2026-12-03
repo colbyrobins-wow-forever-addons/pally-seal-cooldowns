@@ -135,7 +135,9 @@ Display size on the General page scales every layout.
   icon, "Seal Timer" on the left (a fixed title like Blizzard's "Main Hand",
   shown even when **Show seal name** is off), and the time left in tenths of a
   second on the right. It defaults to 426 by 30 pixels, the size of Blizzard's
-  main-hand timer in the Modern Edit Mode layout. It uses **Swing bar width**
+  main-hand timer in the Modern Edit Mode layout. **Match Blizzard's size**
+  copies the width, height, and display size of Blizzard's main-hand timer as
+  currently set in Edit Mode. It uses **Swing bar width**
   (213–852 pixels), **Bar texture** (Game default keeps the main-hand fill), and
   **Bar counts down**; setting **Border** to None on the Appearance page removes
   the frame.
@@ -220,9 +222,11 @@ Three additional presets are included: **Classic Gold** uses a gold tooltip
 border with outlined text; **Paladin Pink** uses Arial Narrow and a pink solid
 border; **Clean Text** uses Arial Narrow, text shadows, and no border. All six
 preset buttons are on the **Presets** sub-page and work without extra media
-packs. On the **Swing timer bar** layout, presets change only text styling and
-keep Blizzard's bar art (fill and frame), and Classic Gold and Paladin Pink,
-which are border looks, are hidden.
+packs. On the **Swing timer bar** layout, Default restores Blizzard's swing
+timer look (fill, frame, fonts, a bar that fills up, and 0.0 with no seal); the
+other presets change only text styling and keep the bar's art, and Classic Gold
+and Paladin Pink, which are border looks, are hidden. Presets never change the
+bar's size.
 
 Optional **LibSharedMedia-3.0** support adds fonts, border textures, and bar
 textures registered by installed media packs. The library is not bundled;

@@ -116,6 +116,11 @@ local function Style(view, db, missing, iconSize)
     view.cooldown:SetAlpha(swing and 0 or 1)
     view.back:SetAlpha(swing and 0 or 1)
     view.name:SetFontObject(swing and "GameFontHighlightSmall" or "GameFontNormalSmall")
+    -- ApplyFont treats the current font as the game default, so reset every
+    -- styled text first; otherwise a previous font, outline, or size sticks.
+    view.label:SetFontObject("GameFontHighlightSmall")
+    addon.MatchSwingFont(view.label, "label")
+    view.status:SetFontObject("GameFontNormalSmall")
     if swing then
         -- Blizzard_SwingTimer geometry: bar inset 5/4, labels 10 px inside it.
         local insetX, insetY = addon.SwingInsetX, addon.SwingInsetY
@@ -127,6 +132,7 @@ local function Style(view, db, missing, iconSize)
         view.name:SetWidth(width - 65)
         view.name:SetJustifyH("LEFT")
         view.timer:SetFontObject("GameFontHighlightSmall")
+        addon.MatchSwingFont(view.timer, "timer")
         view.timer:SetPoint("RIGHT", view.bar, "RIGHT", -10, 0)
         view.status:SetPoint("TOPLEFT", view.frame, "BOTTOMLEFT", 6, -5)
         view.status:SetJustifyH("LEFT")
@@ -374,6 +380,7 @@ function methods:Apply(db)
     else
         self.warningText:SetPoint("TOP", self.root, "BOTTOM", 0, -25)
     end
+    self.warningText:SetFontObject("GameFontNormalSmall")
     addon.ApplyFont(self.warningText, db, 0)
     self.warningButton:ClearDurationText()
     if warningOptions and addon.ShowsPart(db, "showStatusText") then
@@ -401,6 +408,11 @@ function methods:Apply(db)
     self.container:SetEnabled(true)
     self.presence:SetEnabled(true)
     return true
+end
+
+-- Hides the native widgets while the settings sample is drawn in their place.
+function methods:SetPreview(previewing)
+    self.stage:SetAlpha(previewing and 0 or 1)
 end
 
 function methods:UpdateCombat(combat)

@@ -82,8 +82,8 @@ addon.PresetChoices = {
     {key = "pink", label = "Paladin Pink", iconBorder = true},
     {key = "clean", label = "Clean Text"},
 }
--- Bar artwork a preset leaves alone in the swing layout, so Blizzard's swing
--- timer art (fill and frame) survives; presets there change only text.
+-- Bar artwork a preset other than Default leaves alone in the swing layout, so
+-- Blizzard's swing timer art (fill and frame) survives; they change only text.
 local swingKept = {"statusbar", "border", "borderColor", "borderSize"}
 
 -- The presets that suit the chosen layout.
@@ -92,7 +92,9 @@ function addon.PresetChoicesFor(db)
     -- Nothing of this addon's is drawn, so there is nothing to style.
     if addon.AlertsOnly(db) then return choices end
     for _, choice in ipairs(addon.PresetChoices) do
-        if not (choice.iconBorder and db.displayStyle == "swing") then choices[#choices + 1] = choice end
+        if not (choice.iconBorder and db.displayStyle == "swing") then
+            choices[#choices + 1] = choice
+        end
     end
     return choices
 end
@@ -163,8 +165,10 @@ function addon.ApplyPreset(db, preset)
         if choice.key == preset then valid = true; break end
     end
     if not valid then return end
-    local kept = {}
-    if db.displayStyle == "swing" then
+    -- Warning color belongs to the refresh warning, not the Style section.
+    local kept = {warningColor = db.warningColor}
+    local swing = db.displayStyle == "swing"
+    if swing and preset ~= "default" then
         for _, key in ipairs(swingKept) do kept[key] = db[key] end
     end
     for key, value in pairs(defaults) do db[key] = value end
@@ -184,8 +188,19 @@ function addon.ApplyPreset(db, preset)
         db.font, db.border, db.statusbar = "arial", "none", "flat"
         db.outline, db.fontShadow = "none", true
         db.timerSize, db.nameSize = 16, 12
+    elseif preset == "default" and swing then
+        -- On the swing bar, Default is Blizzard's main-hand swing timer: the
+        -- atlas fill and frame, its fonts, a fill that grows, and the idle
+        -- timer's white 0.0 with no seal. Like every preset it leaves the
+        -- size alone; Match Blizzard's size under Position & size copies it.
+        db.barCountdown, db.missingSymbol = false, "zero"
     end
     for key, value in pairs(kept) do db[key] = value end
+end
+
+-- Sizes the swing bar to draw exactly over Blizzard's main-hand swing timer.
+function addon.MatchBlizzardSwingSize(db)
+    db.swingWidth, db.swingHeight, db.scale = addon.BlizzardSwingSize()
 end
 
 local function Choice(choices, key)
@@ -211,6 +226,8 @@ function addon.NormalizeDisplayOptions(db)
     db.hideWhenMissing = db.hideWhenMissing == true
     local width = addon.IsFiniteNumber(db.swingWidth) and db.swingWidth or addon.SwingDefaultWidth
     db.swingWidth = math.floor(math.max(213, math.min(852, width)) + 0.5)
+    local height = addon.IsFiniteNumber(db.swingHeight) and db.swingHeight or addon.SwingDefaultHeight
+    db.swingHeight = math.floor(math.max(15, math.min(60, height)) + 0.5)
 end
 
 function addon.WarningRGB(db)
@@ -252,7 +269,7 @@ end
 addon.SwingInsetX, addon.SwingInsetY = 5, 4
 -- Edit Mode's Modern main-hand timer: stored 213 x 15, added to the sliders' 213
 -- and 15 minimums (Blizzard_EditMode's ConvertValueDiffFromMin).
-addon.SwingDefaultWidth = 426
+addon.SwingDefaultWidth, addon.SwingDefaultHeight = 426, 30
 addon.SwingLabel = "Seal Timer"
 addon.SwingAtlas = {
     background = "ui-swingtimerbar-background",
@@ -275,7 +292,106 @@ function addon.HasSwingAtlas()
 end
 
 function addon.SwingSize(db)
-    return db.swingWidth, 30
+    return db.swingWidth, db.swingHeight or addon.SwingDefaultHeight
+end
+
+local function Readable(value)
+    return addon.IsReadable(value) and addon.IsFiniteNumber(value) and value > 0 and value or nil
+end
+
+-- Width, height, and display size that draw this bar exactly over Blizzard's
+-- main-hand swing timer as currently sized in Edit Mode, clamped to the
+-- settings' ranges. Blizzard's defaults when its bar is unavailable.
+function addon.BlizzardSwingSize()
+    local width, height, scale = addon.SwingDefaultWidth, addon.SwingDefaultHeight, 1
+    local main = SwingTimerMainHandFrame
+    if type(main) == "table" and main.GetSize and not (main.IsForbidden and main:IsForbidden()) then
+        local ok, liveWidth, liveHeight, liveScale, parentScale = pcall(function()
+            local w, h = main:GetSize()
+            return w, h, main:GetEffectiveScale(), UIParent:GetEffectiveScale()
+        end)
+        liveWidth, liveHeight = Readable(liveWidth), Readable(liveHeight)
+        liveScale, parentScale = Readable(liveScale), Readable(parentScale)
+        if ok and liveWidth and liveHeight and liveScale and parentScale then
+            width, height, scale = liveWidth, liveHeight, liveScale / parentScale
+        end
+    end
+    return math.floor(math.max(213, math.min(852, width)) + 0.5),
+        math.floor(math.max(15, math.min(60, height)) + 0.5),
+        math.max(0.5, math.min(2, scale))
+end
+
+-- Sorts a Blizzard swing bar text into the timer (a number, like its idle
+-- 0.0) or the label (words, like "Main Hand"). Empty or unreadable texts are
+-- skipped, so a blank timer is never taken for the label.
+local function SwingPart(text)
+    if not addon.IsReadable(text) or type(text) ~= "string" then return nil end
+    if text:match("^%s*%d+%.?%d*%s*$") then return "timer" end
+    if text:match("%a") then return "label" end
+end
+
+local function CollectSwingFonts(frame, fonts, depth)
+    for _, region in ipairs({frame:GetRegions()}) do
+        if region.GetObjectType and region:GetObjectType() == "FontString" then
+            local path, size, flags = region:GetFont()
+            local part = SwingPart(region:GetText())
+            if part and addon.IsReadable(path) and type(path) == "string" and Readable(size) then
+                fonts[part] = fonts[part] or {path, size, addon.IsReadable(flags) and flags or ""}
+            end
+        end
+    end
+    if depth > 0 then
+        for _, child in ipairs({frame:GetChildren()}) do CollectSwingFonts(child, fonts, depth - 1) end
+    end
+end
+
+-- Font file, size, and outline of the label and timer on Blizzard's main-hand
+-- swing timer, read live like its size; nil for a part it does not show.
+function addon.BlizzardSwingFonts()
+    local main = SwingTimerMainHandFrame
+    if type(main) ~= "table" or not main.GetRegions or (main.IsForbidden and main:IsForbidden()) then return {} end
+    local fonts = {}
+    if not pcall(CollectSwingFonts, main, fonts, 2) then return {} end
+    return fonts
+end
+
+-- Status lines comparing Blizzard's main-hand swing timer with this bar: its
+-- size, scale relative to UIParent, and every text with its font.
+function addon.DescribeBlizzardSwing()
+    local main = SwingTimerMainHandFrame
+    if type(main) ~= "table" or not main.GetSize or (main.IsForbidden and main:IsForbidden()) then
+        return {"Blizzard swing timer: not found."}
+    end
+    local lines = {}
+    local function Scan(frame, depth)
+        for _, region in ipairs({frame:GetRegions()}) do
+            if region.GetObjectType and region:GetObjectType() == "FontString" then
+                local path, size, flags = region:GetFont()
+                lines[#lines + 1] = string.format("  text %q: %s %s %s, justify %s, shown %s",
+                    tostring(region:GetText()), tostring(path), tostring(size), tostring(flags),
+                    tostring(region:GetJustifyH()), tostring(region:IsShown()))
+            end
+        end
+        if depth > 0 then
+            for _, child in ipairs({frame:GetChildren()}) do Scan(child, depth - 1) end
+        end
+    end
+    local ok, problem = pcall(function()
+        local width, height = main:GetSize()
+        lines[1] = string.format("Blizzard swing timer: %s x %s, scale %s vs UIParent, shown %s.",
+            tostring(width), tostring(height),
+            tostring(main:GetEffectiveScale() / UIParent:GetEffectiveScale()), tostring(main:IsShown()))
+        Scan(main, 2)
+    end)
+    if not ok then lines[#lines + 1] = "  unreadable: " .. tostring(problem) end
+    return lines
+end
+
+-- Gives a swing bar text Blizzard's font as its game default, which the Font,
+-- Outline, and size settings then change as usual. Call after SetFontObject.
+function addon.MatchSwingFont(region, part)
+    local font = addon.BlizzardSwingFonts()[part]
+    if font then region:SetFont(font[1], font[2], font[3]) end
 end
 
 -- Fill texture for the bar: the main-hand fill unless a texture is chosen.
@@ -356,7 +472,7 @@ function addon.StyleSwingArt(art, parent, bar, db, missing)
         art.shadow:ClearAllPoints()
         art.shadow:SetPoint("TOPLEFT", bar, "TOPLEFT")
         art.shadow:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT")
-        art.shadow:SetWidth(math.min(171, db.swingWidth - 2 * addon.SwingInsetX))
+        art.shadow:SetWidth(math.min(171, (addon.SwingSize(db)) - 2 * addon.SwingInsetX))
         art.pip:SetAtlas(addon.SwingAtlas.pip, true)
         art.pip:ClearAllPoints()
         art.pip:SetPoint("RIGHT", bar:GetStatusBarTexture(), "RIGHT", 0, 0)
