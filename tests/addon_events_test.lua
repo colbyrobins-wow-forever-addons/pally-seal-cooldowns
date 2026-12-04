@@ -12,6 +12,7 @@ setmetatable(widget, {__index = function(_, name)
         or name == "GetStatusBarTexture" then
         return function() return widget end
     end
+    if name == "GetFrameLevel" then return function() return 1 end end
     if name == "SetCooldown" then
         return function(_, start, duration) cooldownStart, cooldownDuration = start, duration end
     end
@@ -99,6 +100,7 @@ assert(loadfile("PallySealCooldowns/Diagnostics.lua"))("PallySealCooldowns", add
 assert(loadfile("PallySealCooldowns/NativePrototype.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/Appearance.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/CooldownManager.lua"))("PallySealCooldowns", addon)
+assert(loadfile("PallySealCooldowns/Echo.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/Minimap.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/Settings.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/NativeDisplay.lua"))("PallySealCooldowns", addon)

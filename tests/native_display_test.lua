@@ -1,5 +1,5 @@
 local addon = {}
-for _, file in ipairs({"SealLogic", "Diagnostics", "Appearance", "CooldownManager", "NativePrototype", "NativeDisplay"}) do
+for _, file in ipairs({"SealLogic", "Diagnostics", "Appearance", "CooldownManager", "Echo", "NativePrototype", "NativeDisplay"}) do
     assert(loadfile("PallySealCooldowns/" .. file .. ".lua"))("PallySealCooldowns", addon)
 end
 local combat, failGroup = false, false
@@ -81,7 +81,8 @@ local function Widget(kind)
             self.boundBar, self.barOptions = bar, options
         end end
         if key == "AddAuraSlot" then return function(_, name, filter, options)
-            assert(filter == "HELPFUL" and options.candidateFilters.includeSpellIDs[20375])
+            local echo = name:find("^Echo") ~= nil
+            assert(filter == "HELPFUL" and (options.candidateFilters.includeSpellIDs[20375] == true) ~= echo)
             local button = Widget("NativeButton")
             slots[name] = button
             options.initializeFrame(button)
@@ -91,6 +92,10 @@ local function Widget(kind)
             assert(filter == "HELPFUL" and options.maxFrameCount == 1)
             groups[name] = options
             options.initializeFrame(Widget("NativeGroupButton"))
+        end end
+        if key == "SetScale" then return function(self, scale) self.scale = scale end end
+        if key == "SetApplicationBar" then return function(self, bar, options)
+            self.appBar, self.appOptions = bar, options
         end end
         if key == "SetAuraGroupLayout" then return function(_, name, layout) groups[name].layout = layout end end
         if key == "Play" then return function(self) self.plays = (rawget(self, "plays") or 0) + 1 end end
@@ -109,6 +114,7 @@ local root = Widget("Root")
 local db = {displayStyle = "icon", barWidth = 188, counterMode = "refresh", threshold = 5,
     showSealName = true, showStatusText = true}
 addon.NormalizeAppearance(db)
+addon.NormalizeDisplayOptions(db)
 local function Message(text) messages[#messages + 1] = text end
 local display = addon.CreateNativeDisplay(root, db, Message)
 assert(display and #messages == 0, messages[1])
@@ -343,6 +349,72 @@ for _, style in ipairs({"icon", "swing"}) do
             "Default font settings restore every native text: " .. style)
     end
 end
+-- Echo emblem: off by default; each emblem has its own set, styled only once.
+local echo = display.echo
+local function Active()
+    local active
+    for art, set in pairs(echo.sets) do
+        assert((set.frame.shown == true) == (set.container.enabled == true), "Hidden sets are disabled")
+        if set.frame.shown then
+            assert(not active, "Two emblems never show together")
+            active = art
+        end
+    end
+    return active, active and echo.sets[active]
+end
+assert(echo and Active() == nil and not display.present.echoBase.shown)
+assert(next(echo.sets) == nil, "No native pieces until an emblem is chosen")
+local function Freeze(art, set)
+    -- Per seal: a glow and a lit texture for each piece, and one burst.
+    assert(#set.parts == 42)
+    for _, part in ipairs(set.parts) do
+        assert(part.texture.texture:find(art .. part.kind .. (part.piece or ""), 1, true))
+        assert(part.frame.point[2] == set.frame, "Art never follows its clip")
+        part.frame.SetPoint = function() error("Native pieces must not be moved") end
+        part.texture.SetTexture = function() error("Native pieces must not be restyled") end
+    end
+    for name, stacks in pairs({EchoTwo = 2, EchoThree = 3, EchoBurst = 3}) do
+        local button = slots[name .. 1311703]
+        assert(button.appBar.kind == "StatusBar" and button.appBar.fillColor[4] == 0, "Only the art on the bar shows")
+        assert(button.appOptions.minApplications == stacks and button.appOptions.maxApplications > stacks)
+    end
+end
+local frozen = {}
+db.displayStyle = "swing"
+for _, choice in ipairs({{"gems", "Gems"}, {"crest", "Crest"}, {"wax", "Wax"}, {"crest", "Crest"}}) do
+    db.echoEmblem = choice[1]
+    assert(display:Apply(db))
+    local art, set = Active()
+    if not frozen[art] then
+        Freeze(art, set)
+        frozen[art] = true
+    end
+    assert(art == choice[2] and set.burst.enabled and set.pulser.shown)
+    assert(set.frame.point[2] == root and set.frame.point[4] == 213 and set.frame.point[5] == -15)
+    assert(display.present.echoBase.texture:find(art .. "Base", 1, true))
+end
+-- Small icon layout: the middle emblem replaces the seal name, not the warning.
+db.displayStyle, db.echoPosition, db.showMissingText = "bar", "middle", true
+assert(addon.ShowsPart(db, "showSealName") and display:Apply(db))
+assert(slots.Seal.spellName == false and not display.present.name.shown and display.missing.name.shown)
+assert(display.present.echoBase.shown and not display.missing.echoBase.shown)
+db.showMissingText = false
+assert(display:Apply(db) and display.missing.echoBase.shown and not display.missing.name.shown)
+db.showMissingText, db.echoPosition = true, "above"
+assert(display:Apply(db) and slots.Seal.spellName and display.present.name.shown and display.missing.echoBase.shown)
+db.echoPosition, db.echoEmblem = "middle", "none"
+assert(display:Apply(db) and slots.Seal.spellName and display.present.name.shown, "None brings the name back")
+db.echoPulse, db.displayStyle, db.echoEmblem = false, "bar", "gems"
+assert(display:Apply(db))
+local _, gems = Active()
+assert(gems == echo.sets.Gems and not gems.burst.enabled and not gems.pulser.shown)
+assert(math.abs(gems.frame.point[4] * gems.frame.scale - (32 + db.barWidth / 2)) < 1e-6)
+for _, style in ipairs({"icon", "essential", "blizzard"}) do
+    db.displayStyle = style
+    assert(display:Apply(db) and Active() == nil, "Bar layouts only")
+    assert(not display.present.echoBase.shown)
+end
+db.echoEmblem = "none"
 db.displayStyle = "icon"
 failGroup = true
 assert(addon.CreateNativeDisplay(root, db, Message) == nil)

@@ -41,6 +41,20 @@ addon.LayoutChoices = {
     {key = "blizzard", label = "Blizzard Cooldown Manager"},
 }
 
+-- Three-piece emblems in the middle of the bar; see scripts/make_echo_emblems.py.
+addon.EchoEmblems = {
+    {key = "none", label = "None"},
+    {key = "crest", label = "Winged crest", art = "Crest"},
+    {key = "wax", label = "Wax seals", art = "Wax"},
+    {key = "gems", label = "Three gems", art = "Gems"},
+}
+
+-- Small icon layout only: its short bar cannot fit the emblem and seal name.
+addon.EchoPositions = {
+    {key = "middle", label = "Middle of bar"},
+    {key = "above", label = "Above bar"},
+}
+
 -- True when Blizzard's Cooldown Manager displays the seal and this addon draws
 -- nothing, keeping only its sound alerts.
 function addon.AlertsOnly(db)
@@ -224,6 +238,9 @@ function addon.NormalizeDisplayOptions(db)
     db.showIconBar = db.showIconBar ~= false
     db.showMissingText = db.showMissingText ~= false
     db.hideWhenMissing = db.hideWhenMissing == true
+    if not Choice(addon.EchoEmblems, db.echoEmblem) then db.echoEmblem = "none" end
+    if not Choice(addon.EchoPositions, db.echoPosition) then db.echoPosition = "middle" end
+    db.echoPulse = db.echoPulse ~= false
     local width = addon.IsFiniteNumber(db.swingWidth) and db.swingWidth or addon.SwingDefaultWidth
     db.swingWidth = math.floor(math.max(213, math.min(852, width)) + 0.5)
     local height = addon.IsFiniteNumber(db.swingHeight) and db.swingHeight or addon.SwingDefaultHeight

@@ -1,0 +1,283 @@
+local _, addon = ...
+
+-- Echo of <Seal> buffs from the Retribution talent Twist of Light (1310735).
+-- IDs as Blizzard's Cooldown Manager links them, with each seal's color.
+addon.EchoSeals = {
+    {id = 1311701, color = {1, 0.35, 0.2}},   -- Fury
+    {id = 1311703, color = {1, 0.6, 0.1}},    -- Command
+    {id = 1311704, color = {1, 0.9, 0.4}},    -- Righteousness
+    {id = 1311705, color = {0.7, 0.45, 1}},   -- Justice
+    {id = 1328198, color = {1, 1, 0.75}},     -- Light
+    {id = 1328206, color = {0.35, 0.65, 1}},  -- Wisdom
+}
+addon.EchoMaxStacks = 3
+local folder = "Interface\\AddOns\\PallySealCooldowns\\Emblems\\"
+-- The art is 128 x 64 at scale 1, for a 30 px bar.
+local artWidth, artHeight = 128, 64
+local glowAlpha, burstAlpha = 0.7, 0.9
+
+function addon.EchoBarStyle(db)
+    return db.displayStyle == "bar" or db.displayStyle == "swing"
+end
+
+local function Art(db)
+    for _, choice in ipairs(addon.EchoEmblems) do
+        if choice.key == db.echoEmblem then return choice.art end
+    end
+end
+
+-- Emblem size and its center's offset from the tracker's TOPLEFT, or nil when
+-- none shows. From settings only: native aura geometry is secret.
+function addon.EchoLayout(db)
+    local art = Art(db)
+    if not art or not addon.EchoBarStyle(db) then return nil end
+    local x, y, barWidth, scale
+    if db.displayStyle == "swing" then
+        local width, height = addon.SwingSize(db)
+        x, y, barWidth, scale = width / 2, -height / 2, width, height / 30
+    else
+        x, y, barWidth, scale = 32 + db.barWidth / 2, -15, db.barWidth, 25 / 30
+    end
+    -- Keep room for the label and countdown.
+    scale = math.max(0.2, math.min(scale, 1.6, barWidth * 0.55 / artWidth))
+    -- The tallest art reaches 16 above and below its center; the bar's top is at -5.
+    if db.displayStyle == "bar" and db.echoPosition == "above" then y = -3 + 16 * scale end
+    return {art = art, x = x, y = y, scale = scale, width = artWidth * scale, height = artHeight * scale}
+end
+
+-- In the middle of the short bar the emblem takes the place of the seal name.
+function addon.EchoReplacesName(db)
+    return db.displayStyle == "bar" and db.echoPosition ~= "above" and addon.EchoLayout(db) ~= nil
+end
+
+-- The unlit emblem, under the bar's texts.
+function addon.CreateEchoBase(parent)
+    local base = parent:CreateTexture(nil, "ARTWORK")
+    base:Hide()
+    return base
+end
+
+-- covered: text in the emblem's place, such as the missing-seal text, shows instead.
+function addon.StyleEchoBase(base, frame, db, covered)
+    local box = not (covered and addon.EchoReplacesName(db)) and addon.EchoLayout(db) or nil
+    base:SetShown(box ~= nil)
+    if not box then return end
+    base:SetTexture(folder .. box.art .. "Base")
+    base:SetSize(box.width, box.height)
+    base:ClearAllPoints()
+    base:SetPoint("CENTER", frame, "TOPLEFT", box.x, box.y)
+end
+
+local depths = {Burst = 1, Glow = 2, Lit = 3}
+
+-- One texture over the whole art, in a frame placed on stage.
+local function CreateArt(parent, stage, level, kind, piece, color)
+    local part = {kind = kind, piece = piece, frame = CreateFrame("Frame", nil, parent)}
+    part.frame:SetSize(artWidth, artHeight)
+    part.frame:SetPoint("CENTER", stage, "CENTER")
+    part.frame:SetFrameLevel(level + depths[kind])
+    part.texture = part.frame:CreateTexture(nil, "ARTWORK")
+    part.texture:SetAllPoints(part.frame)
+    if kind ~= "Lit" then part.texture:SetBlendMode("ADD") end
+    part.texture:SetVertexColor(color[1], color[2], color[3], kind == "Glow" and glowAlpha or 1)
+    return part
+end
+
+local function DrawArt(part, art)
+    part.texture:SetTexture(folder .. art .. part.kind .. (part.piece or ""))
+end
+
+-- Places a frame of ours, the art's size at scale 1, over the bar.
+local function PlaceStage(stage, root, box)
+    stage:SetScale(box.scale)
+    stage:ClearAllPoints()
+    stage:SetPoint("CENTER", root, "TOPLEFT", box.x / box.scale, box.y / box.scale)
+end
+
+-- Pulses everything inside it. Hiding a frame stops its animations.
+local function CreatePulser(parent)
+    local pulser = CreateFrame("Frame", nil, parent)
+    pulser:SetAllPoints(parent)
+    local group = pulser:CreateAnimationGroup()
+    group:SetLooping("BOUNCE")
+    local fade = group:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0.1)
+    fade:SetToAlpha(burstAlpha)
+    fade:SetDuration(0.45)
+    return pulser, group
+end
+
+-- Blizzard shows each Echo's slots, with its stack count, so they stay right in
+-- combat; Lua never reads them. Each seal's own slots carry its color.
+-- Each emblem has its own set, built once at scale 1 inside a frame of ours.
+-- Only that frame is ever moved, scaled, shown, or hidden.
+local function CreateNativeSet(stage, art)
+    local set = {frame = CreateFrame("Frame", nil, stage), parts = {}}
+    set.frame:Hide()
+    set.frame:SetSize(artWidth, artHeight)
+    local function Container(parent)
+        local container = CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")
+        container:SetEnabled(false)
+        container:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None)
+        container:SetPoint("TOPLEFT", set.frame, "TOPLEFT")
+        container:SetUnit("player")
+        return container
+    end
+    -- The pulse runs on our own frame, not on Blizzard's buttons.
+    local pulser, pulse = CreatePulser(set.frame)
+    pulser:SetScript("OnShow", function() pulse:Play() end)
+    set.pulser, set.pulse = pulser, pulse
+    set.container, set.burst = Container(set.frame), Container(pulser)
+    local level = stage:GetFrameLevel() + 20
+    -- Blizzard shows a bound bar only from minApplications stacks up, with any
+    -- art on it. The bar's own fill stays invisible. A button has one bar.
+    local function AddFromStacks(button, stacks, build)
+        local bar = CreateFrame("StatusBar", nil, button)
+        bar:SetSize(artWidth, artHeight)
+        bar:SetPoint("CENTER", set.frame, "CENTER")
+        bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+        bar:SetStatusBarColor(0, 0, 0, 0)
+        bar:EnableMouse(false)
+        build(bar)
+        button:SetApplicationBar(bar, {minApplications = stacks, maxApplications = stacks + 1})
+    end
+    local function Add(parent, kind, piece, color)
+        local part = CreateArt(parent, set.frame, level, kind, piece, color)
+        DrawArt(part, art)
+        set.parts[#set.parts + 1] = part
+    end
+    local function Slot(container, name, seal, build)
+        container:AddAuraSlot(name .. seal.id, "HELPFUL", {
+            candidateFilters = {includeSpellIDs = {[seal.id] = true}},
+            initializeFrame = function(button)
+                button:EnableMouse(false)
+                button:SetPoint("TOPLEFT", set.frame, "TOPLEFT")
+                button:SetSize(artWidth, artHeight)
+                build(button)
+            end,
+        })
+    end
+    for _, seal in ipairs(addon.EchoSeals) do
+        local function Piece(parent, piece)
+            Add(parent, "Glow", piece, seal.color)
+            Add(parent, "Lit", piece, seal.color)
+        end
+        Slot(set.container, "EchoTwo", seal, function(button)
+            -- Piece one needs no count: it shows with the Echo itself.
+            Piece(button, 1)
+            AddFromStacks(button, 2, function(bar) Piece(bar, 2) end)
+        end)
+        Slot(set.container, "EchoThree", seal, function(button)
+            AddFromStacks(button, 3, function(bar) Piece(bar, 3) end)
+        end)
+        Slot(set.burst, "EchoBurst", seal, function(button)
+            AddFromStacks(button, 3, function(bar) Add(bar, "Burst", nil, seal.color) end)
+        end)
+    end
+    return set
+end
+
+function addon.CreateNativeEcho(stage, root, message)
+    return {stage = stage, root = root, message = message, sets = {}}
+end
+
+function addon.ApplyNativeEcho(echo, db)
+    local box = addon.EchoLayout(db)
+    -- A set is built the first time its emblem is chosen. Without Echoes the
+    -- seal tracker still works, so a failure only drops them.
+    if box and not echo.sets[box.art] and not echo.failed then
+        local ok, set = pcall(CreateNativeSet, echo.stage, box.art)
+        if ok then echo.sets[box.art] = set
+        else
+            echo.failed = true
+            echo.message("Echo emblem unavailable; the seal tracker is unaffected.")
+        end
+    end
+    for art, set in pairs(echo.sets) do
+        local shown = box ~= nil and box.art == art
+        local pulsing = shown and db.echoPulse == true
+        set.container:SetEnabled(false)
+        set.burst:SetEnabled(false)
+        if shown then PlaceStage(set.frame, echo.root, box) end
+        set.frame:SetShown(shown)
+        set.pulser:SetShown(pulsing)
+        set.container:SetEnabled(shown)
+        set.burst:SetEnabled(pulsing)
+    end
+end
+
+-- The fallback tracker and the settings sample: the same art, filled by Lua.
+function addon.CreateLegacyEcho(frame, overlay)
+    local echo = {frame = frame, base = addon.CreateEchoBase(overlay), parts = {}}
+    echo.stage = CreateFrame("Frame", nil, overlay)
+    echo.stage:SetSize(artWidth, artHeight)
+    local pulser
+    pulser, echo.pulse = CreatePulser(echo.stage)
+    local function Add(parent, kind, piece)
+        local part = CreateArt(parent, echo.stage, overlay:GetFrameLevel(), kind, piece, addon.EchoSeals[1].color)
+        part.frame:Hide()
+        echo.parts[#echo.parts + 1] = part
+    end
+    for piece = 1, addon.EchoMaxStacks do
+        Add(echo.stage, "Glow", piece)
+        Add(echo.stage, "Lit", piece)
+    end
+    Add(pulser, "Burst")
+    return echo
+end
+
+function addon.CoverLegacyEcho(echo, db, covered)
+    echo.base:SetShown(addon.EchoLayout(db) ~= nil and not (covered and addon.EchoReplacesName(db)))
+end
+
+function addon.LayoutLegacyEcho(echo, db)
+    addon.StyleEchoBase(echo.base, echo.frame, db)
+    local box = addon.EchoLayout(db)
+    if not box then return end
+    PlaceStage(echo.stage, echo.frame, box)
+    for _, part in ipairs(echo.parts) do DrawArt(part, box.art) end
+end
+
+-- entry: {id, stacks} or nil.
+function addon.ShowLegacyEcho(echo, entry, db)
+    local shown = entry ~= nil and addon.EchoLayout(db) ~= nil
+    local pulsing = shown and db.echoPulse and entry.stacks >= addon.EchoMaxStacks
+    if pulsing and not echo.pulsing then echo.pulse:Play()
+    elseif echo.pulsing and not pulsing then echo.pulse:Stop() end
+    echo.pulsing = pulsing
+    for _, part in ipairs(echo.parts) do
+        if part.kind == "Burst" then part.frame:SetShown(pulsing)
+        else part.frame:SetShown(shown and entry.stacks >= part.piece) end
+        if shown then
+            for _, seal in ipairs(addon.EchoSeals) do
+                if seal.id == entry.id then
+                    part.texture:SetVertexColor(seal.color[1], seal.color[2], seal.color[3],
+                        part.kind == "Glow" and glowAlpha or 1)
+                end
+            end
+        end
+    end
+end
+
+-- The first Echo that can be read, or nil.
+function addon.FindEcho(query)
+    for _, seal in ipairs(addon.EchoSeals) do
+        local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(seal.id)
+        if addon.IsReadable(name) and type(name) == "string" then
+            local ok, aura = pcall(query, "player", name, "HELPFUL")
+            if ok and addon.IsReadable(aura) and type(aura) == "table" then
+                local stacks = addon.IsFiniteNumber(aura.applications) and aura.applications or 1
+                return {id = seal.id, stacks = math.max(1, math.min(addon.EchoMaxStacks, stacks))}
+            end
+        end
+    end
+end
+
+-- The settings sample: 0 to 3 stacks, then the next seal's color.
+function addon.SampleEcho(elapsed)
+    local step = math.floor(elapsed / 2)
+    local stacks = step % (addon.EchoMaxStacks + 1)
+    if stacks == 0 then return nil end
+    local seal = math.floor(step / (addon.EchoMaxStacks + 1)) % #addon.EchoSeals + 1
+    return {id = addon.EchoSeals[seal].id, stacks = stacks}
+end

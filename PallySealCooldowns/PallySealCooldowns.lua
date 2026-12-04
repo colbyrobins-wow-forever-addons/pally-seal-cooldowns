@@ -147,6 +147,7 @@ cooldown:SetDrawEdge(false)
 cooldown:SetHideCountdownNumbers(true)
 
 local swingArt = addon.CreateSwingArt(frame, bar)
+local legacyEcho = addon.CreateLegacyEcho(frame, overlay)
 
 local glow = overlay:CreateTexture(nil, "OVERLAY")
 glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
@@ -290,6 +291,7 @@ ApplyLayout = function()
     if texture then bar:SetStatusBarTexture(texture) end
     -- After the fill is set: the swing pip anchors to the fill texture.
     addon.StyleSwingArt(swingArt, frame, bar, db)
+    addon.LayoutLegacyEcho(legacyEcho, db)
     -- Restart a running combat alert with the chosen parts on the next render.
     if missingAlertPlaying then
         pulse:Stop()
@@ -339,7 +341,8 @@ local function SetVisualState(state)
     -- Only the missing state hides its own text; other states keep the base toggles.
     local missingText = state ~= "missing" or db.showMissingText
     -- The swing bar's "Seal Timer" title is fixed, like Blizzard's "Main Hand".
-    title:SetShown(db.displayStyle == "swing" or (addon.ShowsPart(db, "showSealName") and missingText))
+    title:SetShown(db.displayStyle == "swing" or (addon.ShowsPart(db, "showSealName") and missingText
+        and (state == "missing" or state == "restricted" or not addon.EchoReplacesName(db))))
     status:SetShown(addon.ShowsPart(db, "showStatusText") and missingText)
     barBackground:SetVertexColor(1, warning and 0.45 or 1, warning and 0.35 or 1)
 end
@@ -490,6 +493,14 @@ local function Render()
         return
     end
     frame:Show()
+    local echo
+    if previewing then echo = addon.SampleEcho(GetTime() - previewStart)
+    else echo = addon.EchoLayout(db) and addon.FindEcho(C_UnitAuras.GetAuraDataBySpellName) end
+    -- On the short bar, missing or restricted text takes the emblem's place.
+    local covered = addon.EchoReplacesName(db) and addon.ShowsPart(db, "showSealName")
+        and (state == "restricted" or state == "missing" and db.showMissingText)
+    addon.CoverLegacyEcho(legacyEcho, db, covered)
+    addon.ShowLegacyEcho(legacyEcho, not covered and echo or nil, db)
     if previewing then
         -- Restart the swipe only when a new sample cycle begins.
         local start = aura and (state == "active" or state == "refresh") and aura.expirationTime - aura.duration

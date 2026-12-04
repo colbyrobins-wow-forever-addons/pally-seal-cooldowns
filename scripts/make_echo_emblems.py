@@ -1,0 +1,138 @@
+"""Generates the Echo emblem art: Emblems/*.tga.
+
+Needs shapely and Pillow. Run from the repository root.
+
+Every visible part is a texture covering the same 128 x 64 design space:
+  <Design>Base.tga            the unlit emblem
+  <Design>Lit1, 2, 3.tga      each lit piece
+  <Design>Glow1, 2, 3.tga     its halo, outside the dark outline
+  <Design>Burst.tga           the whole emblem's wider halo, for the pulse
+Design space is 128 x 64, y down, centered on the bar's center.
+"""
+import math
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from shapely.affinity import scale, translate
+from shapely.geometry import LineString, Polygon
+from shapely.ops import unary_union
+
+OUT = Path("PallySealCooldowns/Emblems")
+WIDTH, HEIGHT = 128, 64
+OUTLINE, GLOW, BURST, CUT = 1.3, 3.5, 5.5, 0.55
+
+
+def curve(*segments):
+    """Points of cubic Beziers: a start point, then control-control-end."""
+    points = [segments[0]]
+    for c1, c2, end in segments[1:]:
+        start = points[-1]
+        for step in range(1, 13):
+            t = step / 12
+            u = 1 - t
+            points.append(tuple(u**3 * start[i] + 3 * u * u * t * c1[i]
+                                + 3 * u * t * t * c2[i] + t**3 * end[i] for i in (0, 1)))
+    return points
+
+
+def line(a, b):
+    return (a, b, b)
+
+
+def mirror(shape):
+    return scale(shape, -1, 1, origin=(0, 0))
+
+
+def cut(shape, *lines):
+    return shape.difference(unary_union([LineString(points).buffer(CUT) for points in lines]))
+
+
+def crest():
+    outline = Polygon(curve((-13, -3), ((-22, -14), (-40, -15), (-58, -12)),
+                            ((-54, -7), (-50, -6), (-45, -5.5)), ((-47, -3), (-43, 0), (-37, 0)),
+                            ((-38, 3), (-33, 6), (-27, 5.5)), ((-25, 9), (-17, 9), (-12, 5)),
+                            line((-12, 5), (-13, -3))))
+    wing = cut(outline, curve((-16, 1), ((-26, -2), (-34, -6), (-45, -5.5))),
+               curve((-16, 4), ((-23, 4), (-30, 2), (-37, 0))))
+    star = Polygon([(r * math.cos(a), r * math.sin(a)) for r, a in
+                    ((8 if i % 2 else 14, math.pi * i / 8 - math.pi / 2) for i in range(16))])
+    return [wing, mirror(wing), star]
+
+
+def wax():
+    blob = Polygon(curve((0, -11.5), ((4, -12.5), (7, -10), (9, -8)), ((12, -5), (12, -1), (11, 3)),
+                         ((10, 8), (6, 10), (2, 11.5)), ((-3, 12.5), (-7, 10), (-9.5, 7)),
+                         ((-12, 3), (-12, -2), (-10, -6)), ((-8, -10), (-4, -11), (0, -11.5))))
+    w, r = 1.5, 6
+    cross = Polygon([(-w, -r), (w, -r), (w, -w), (r, -w), (r, w), (w, w),
+                     (w, r), (-w, r), (-w, w), (-r, w), (-r, -w), (-w, -w)])
+    seal = blob.difference(cross)
+    return [translate(seal, x) for x in (-30, 0, 30)]
+
+
+def gems():
+    def gem(width, height, inner):
+        return cut(Polygon([(0, -height), (width, 0), (0, height), (-width, 0)]),
+                   [(-width, 0), (width, 0)], [(0, -height), (-inner, 0), (0, height), (inner, 0), (0, -height)])
+    return [translate(gem(12, 9, 4), -32), translate(gem(12, 9, 4), 32), gem(17, 14, 6)]
+
+
+def solid(shape):
+    """The shape without its cut details, for outlines and halos."""
+    closed = shape.buffer(CUT + 0.1).buffer(-CUT - 0.1)
+    parts = getattr(closed, "geoms", [closed])
+    return unary_union([Polygon(part.exterior) for part in parts])
+
+
+def polygons(shape):
+    return [part for part in getattr(shape, "geoms", [shape]) if not part.is_empty]
+
+
+def mask(shape, size, blur=0):
+    over = 8
+    image = Image.new("L", (size * over, size * over // 2), 0)
+    draw = ImageDraw.Draw(image)
+    unit = size * over / WIDTH
+
+    def ring(points):
+        return [((x + WIDTH / 2) * unit, (y + HEIGHT / 2) * unit) for x, y in points.coords]
+    for part in polygons(shape):
+        draw.polygon(ring(part.exterior), fill=255)
+        for hole in part.interiors:
+            draw.polygon(ring(hole), fill=0)
+    if blur:
+        image = image.filter(ImageFilter.GaussianBlur(blur * unit))
+    return image.resize((size, size // 2), Image.LANCZOS)
+
+
+def tinted(shape, rgb, size, blur=0):
+    image = Image.new("RGBA", (size, size // 2), (*rgb, 0))
+    image.putalpha(mask(shape, size, blur))
+    return image
+
+
+def write_design(name, pieces):
+    solids = [solid(piece) for piece in pieces]
+    outline = unary_union([part.buffer(OUTLINE) for part in solids])
+    rim = unary_union([part.buffer(0.2).difference(part.buffer(-0.8)) for part in solids])
+    base = tinted(outline, (18, 12, 5), 256)
+    base.alpha_composite(tinted(unary_union(pieces), (48, 37, 26), 256))
+    base.alpha_composite(tinted(rim, (154, 122, 76), 256))
+    base.save(OUT / f"{name}Base.tga")
+    inside = mask(outline, 128)
+
+    def halo(shape, spread, blur):
+        image = tinted(shape.buffer(spread), (255, 255, 255), 128, blur)
+        # Keep the dark outline and the pieces clear of the halo.
+        image.putalpha(ImageChops.subtract(image.getchannel("A"), inside))
+        return image
+    for index, piece in enumerate(pieces):
+        tinted(piece, (255, 255, 255), 256).save(OUT / f"{name}Lit{index + 1}.tga")
+        halo(solids[index], 2.5, 1.2).save(OUT / f"{name}Glow{index + 1}.tga")
+    halo(unary_union(solids), 4, 1.5).save(OUT / f"{name}Burst.tga")
+
+
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
+    for design, build in (("Crest", crest), ("Wax", wax), ("Gems", gems)):
+        write_design(design, build())

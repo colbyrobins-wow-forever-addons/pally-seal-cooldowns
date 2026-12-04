@@ -39,6 +39,7 @@ local function CreateWidgets(parent)
         view.masked = false
     end
     view.swing = addon.CreateSwingArt(parent, view.bar)
+    view.echoBase = addon.CreateEchoBase(view.overlay)
     view.name = view.overlay:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     -- The swing bar's fixed label. Never bound natively, so its text stays put.
     view.label = view.overlay:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -176,7 +177,8 @@ local function Style(view, db, missing, iconSize)
     view.bar:SetStatusBarColor(addon.ActiveBarRGB(db))
     -- Missing-seal text also needs its own toggle; active text ignores it.
     local missingText = not missing or db.showMissingText ~= false
-    view.name:SetShown(addon.ShowsPart(db, "showSealName") and missingText and not swing)
+    view.name:SetShown(addon.ShowsPart(db, "showSealName") and missingText and not swing
+        and (missing or not addon.EchoReplacesName(db)))
     view.label:ClearAllPoints()
     view.label:SetPoint("LEFT", view.bar, "LEFT", 10, 0)
     view.label:SetText(addon.SwingLabel)
@@ -198,6 +200,8 @@ local function Style(view, db, missing, iconSize)
     view.border:SetVertexColor(addon.BorderRGB(db, missing))
     StyleBorder(view, db, missing, iconSize)
     addon.StyleSwingArt(view.swing, view.frame, view.bar, db, missing)
+    addon.StyleEchoBase(view.echoBase, view.frame, db,
+        missing and addon.ShowsPart(db, "showSealName") and missingText)
     if missing then
         view.icon:SetTexture(addon.MissingIconPath(db))
         view.icon:SetDesaturated(true)
@@ -336,6 +340,7 @@ function addon.CreateNativeDisplay(root, db, message)
         local lift = native.bounce:CreateAnimation("Translation")
         lift:SetOffset(0, 8)
         lift:SetDuration(0.3)
+        native.echo = addon.CreateNativeEcho(native.stage, root, message)
         native:Apply(db)
         native.container:SetEnabled(true)
         native.presence:SetEnabled(true)
@@ -368,7 +373,8 @@ function methods:Apply(db)
     end
     self.button:SetDurationBar(self.present.bar, barOptions)
     -- The swing timer bar shows its own fixed label instead of the bound seal name.
-    if addon.ShowsPart(db, "showSealName") and db.displayStyle ~= "swing" then self.button:SetSpellName(self.present.name)
+    if addon.ShowsPart(db, "showSealName") and db.displayStyle ~= "swing"
+        and not addon.EchoReplacesName(db) then self.button:SetSpellName(self.present.name)
     else self.button:ClearSpellName() end
     local warningOptions = BindDurationText(self.button, self.present, db)
     self.present.status:Hide()
@@ -407,6 +413,7 @@ function methods:Apply(db)
     self.combat = nil
     self.container:SetEnabled(true)
     self.presence:SetEnabled(true)
+    if self.echo then addon.ApplyNativeEcho(self.echo, db) end
     return true
 end
 

@@ -12,6 +12,7 @@ Diagnostics.lua
 NativePrototype.lua
 Appearance.lua
 CooldownManager.lua
+Echo.lua
 Settings.lua
 NativeDisplay.lua
 Minimap.lua
