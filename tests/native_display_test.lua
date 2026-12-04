@@ -1,5 +1,5 @@
 local addon = {}
-for _, file in ipairs({"SealLogic", "Diagnostics", "Appearance", "CooldownManager", "Echo", "NativePrototype", "NativeDisplay"}) do
+for _, file in ipairs({"SealLogic", "Diagnostics", "Appearance", "CooldownManager", "Echo", "SwingLine", "NativePrototype", "NativeDisplay"}) do
     assert(loadfile("PallySealCooldowns/" .. file .. ".lua"))("PallySealCooldowns", addon)
 end
 local combat, failGroup = false, false
@@ -393,6 +393,18 @@ for _, choice in ipairs({{"gems", "Gems"}, {"crest", "Crest"}, {"wax", "Wax"}, {
     assert(set.frame.point[2] == root and set.frame.point[4] == 213 and set.frame.point[5] == -15)
     assert(display.present.echoBase.texture:find(art .. "Base", 1, true))
 end
+-- Swing line: ours, never inside a native aura button, which rejects updates in combat.
+local line = display.swingLine
+assert(not line.shown and display.presentClip.clips)
+db.swingLine, db.displayStyle, db.hideWhenMissing = true, "swing", false
+assert(display:Apply(db) and line.shown and line.width == 416 and line.height == 3)
+assert(line.parent == display.stage, "Shows with and without a seal")
+assert(line.point[2] == root and line.point[4] == 5 and line.point[5] == -4, "Just under the top border")
+db.hideWhenMissing = true
+assert(display:Apply(db) and line.parent == display.presentClip, "Hides with the tracker when no seal is active")
+db.hideWhenMissing, db.displayStyle = false, "bar"
+assert(display:Apply(db) and not line.shown)
+db.swingLine = false
 -- Icon layouts: the segmented border, with its own sets.
 db.echoBorder, db.displayStyle = true, "icon"
 assert(display:Apply(db) and (Active()) == "Border" and display.present.bar.point[5] == -5)

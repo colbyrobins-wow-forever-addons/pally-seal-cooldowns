@@ -13,6 +13,7 @@ NativePrototype.lua
 Appearance.lua
 CooldownManager.lua
 Echo.lua
+SwingLine.lua
 Settings.lua
 NativeDisplay.lua
 Minimap.lua

@@ -67,9 +67,13 @@ function addon.EchoReplacesName(db)
     return db.displayStyle == "bar" and db.echoPosition ~= "above" and addon.EchoLayout(db) ~= nil
 end
 
--- The unlit emblem, under the bar's texts.
+-- The unlit emblem, above the swing line and below the lit pieces.
+local baseLevel = 14
 function addon.CreateEchoBase(parent)
-    local base = parent:CreateTexture(nil, "ARTWORK")
+    local holder = CreateFrame("Frame", nil, parent)
+    holder:SetAllPoints(parent)
+    holder:SetFrameLevel(parent:GetFrameLevel() + baseLevel)
+    local base = holder:CreateTexture(nil, "ARTWORK")
     base:Hide()
     return base
 end
@@ -231,7 +235,7 @@ function addon.CreateLegacyEcho(frame, overlay)
     local pulser
     pulser, echo.pulse = CreatePulser(echo.stage)
     local function Add(parent, kind, piece)
-        local part = CreateArt(parent, echo.stage, overlay:GetFrameLevel(), kind, piece, addon.EchoSeals[1].color)
+        local part = CreateArt(parent, echo.stage, overlay:GetFrameLevel() + baseLevel, kind, piece, addon.EchoSeals[1].color)
         part.frame:Hide()
         echo.parts[#echo.parts + 1] = part
     end

@@ -148,6 +148,7 @@ cooldown:SetHideCountdownNumbers(true)
 
 local swingArt = addon.CreateSwingArt(frame, bar)
 local legacyEcho = addon.CreateLegacyEcho(frame, overlay)
+local swingLine = addon.CreateSwingLine(overlay, overlay:GetFrameLevel() + 8)
 
 local glow = overlay:CreateTexture(nil, "OVERLAY")
 glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
@@ -292,6 +293,8 @@ ApplyLayout = function()
     -- After the fill is set: the swing pip anchors to the fill texture.
     addon.StyleSwingArt(swingArt, frame, bar, db)
     addon.LayoutLegacyEcho(legacyEcho, db)
+    addon.StyleSwingLine(swingLine, frame, db)
+    addon.UpdateSwingLine(db, previewing)
     -- Restart a running combat alert with the chosen parts on the next render.
     if missingAlertPlaying then
         pulse:Stop()
@@ -632,6 +635,7 @@ local function UpdatePreview()
     local wanted = previewWanted and not inCombat and not addon.AlertsOnly(db)
     if wanted == previewing then return end
     previewing = wanted
+    addon.UpdateSwingLine(db, previewing)
     previewStart, previewSwipe = GetTime(), nil
     previewAlertKey, previewAlertUntil = db.missingAlert, 0
     if nativeDisplay then

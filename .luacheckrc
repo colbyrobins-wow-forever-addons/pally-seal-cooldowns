@@ -54,6 +54,7 @@ read_globals = {
     "UIParent",
     "UISpecialFrames",
     "UnitAffectingCombat",
+    "UnitAttackSpeed",
     "UnitClass",
     "UnitGUID",
     "UnitIsDeadOrGhost",

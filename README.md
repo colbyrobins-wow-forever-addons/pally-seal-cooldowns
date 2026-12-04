@@ -176,6 +176,10 @@ border around the icon instead: left half, right half, then the top.
 Blizzard supplies the stack count, so the addon never reads it in combat. Echoes
 of two seals at once draw over each other.
 
+**Show main-hand swing line** (Swing timer bar, off by default) adds a thin line
+under the bar's top border that fills with each main-hand swing. It works in
+combat and does not need Blizzard's own swing timer to be shown.
+
 The **Alerts** page's **When no seal is active** section controls the
 missing-seal state:
 - **Combat alert**: glow and bounce (default), glow only, bounce only, or none.

@@ -240,6 +240,7 @@ function addon.NormalizeDisplayOptions(db)
     db.hideWhenMissing = db.hideWhenMissing == true
     if not Choice(addon.EchoEmblems, db.echoEmblem) then db.echoEmblem = "none" end
     if not Choice(addon.EchoPositions, db.echoPosition) then db.echoPosition = "middle" end
+    db.swingLine = db.swingLine == true
     db.echoBorder = db.echoBorder == true
     db.echoPulse = db.echoPulse ~= false
     local width = addon.IsFiniteNumber(db.swingWidth) and db.swingWidth or addon.SwingDefaultWidth

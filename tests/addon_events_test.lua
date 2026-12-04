@@ -101,6 +101,7 @@ assert(loadfile("PallySealCooldowns/NativePrototype.lua"))("PallySealCooldowns",
 assert(loadfile("PallySealCooldowns/Appearance.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/CooldownManager.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/Echo.lua"))("PallySealCooldowns", addon)
+assert(loadfile("PallySealCooldowns/SwingLine.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/Minimap.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/Settings.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/NativeDisplay.lua"))("PallySealCooldowns", addon)

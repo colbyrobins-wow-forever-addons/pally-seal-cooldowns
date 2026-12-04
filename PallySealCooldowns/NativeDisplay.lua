@@ -39,7 +39,7 @@ local function CreateWidgets(parent)
         view.masked = false
     end
     view.swing = addon.CreateSwingArt(parent, view.bar)
-    view.echoBase = addon.CreateEchoBase(view.overlay)
+    view.echoBase = addon.CreateEchoBase(parent)
     view.name = view.overlay:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     -- The swing bar's fixed label. Never bound natively, so its text stays put.
     view.label = view.overlay:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -340,6 +340,13 @@ function addon.CreateNativeDisplay(root, db, message)
         local lift = native.bounce:CreateAnimation("Translation")
         lift:SetOffset(0, 8)
         lift:SetDuration(0.3)
+        -- In combat nothing inside Blizzard's seal button may be changed, so the
+        -- line is ours. This clip is open only while a seal is present.
+        native.presentClip = CreateFrame("Frame", nil, native.stage, "DisableUntrustedLayoutScriptsTemplate")
+        native.presentClip:SetClipsChildren(true)
+        native.presentClip:SetPoint("TOPLEFT", native.presence, "TOPLEFT")
+        native.presentClip:SetPoint("BOTTOMRIGHT", native.presence, "BOTTOMRIGHT", -1, 0)
+        native.swingLine = addon.CreateSwingLine(native.stage, native.stage:GetFrameLevel() + 10)
         native.echo = addon.CreateNativeEcho(native.stage, root, message)
         native:Apply(db)
         native.container:SetEnabled(true)
@@ -399,6 +406,9 @@ function methods:Apply(db)
     -- Hiding the missing clip's contents leaves nothing on screen without a
     -- seal; the native presence gate still decides when they would appear.
     self.missing.frame:SetAlpha(db.hideWhenMissing and 0 or 1)
+    self.swingLine:SetParent(db.hideWhenMissing and self.presentClip or self.stage)
+    self.swingLine:SetFrameLevel(self.stage:GetFrameLevel() + 10)
+    addon.StyleSwingLine(self.swingLine, self.root, db)
     -- The glow surrounds the whole swing bar, which has no visible icon.
     local swing = db.displayStyle == "swing"
     local glowTarget, glowOut = swing and self.missing.frame or self.missing.icon, swing and 12 or 20

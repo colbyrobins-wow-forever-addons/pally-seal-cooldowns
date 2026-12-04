@@ -96,6 +96,21 @@ status. Entries from shipped releases are in `docs/development-history.md`.
 - In game: not tested. Verify: fit on both icons and with custom icon borders;
   Essential icon size changes; neighbors uncovered; 1 to 3 stacks in combat.
 
+### 2026-12-03: Main-hand swing line
+
+- `SwingLine.lua`: **Show main-hand swing line** on the swing bar, off by
+  default, driven by `PLAYER_SWING` (duration, type; not marked secret in the
+  `forever` branch of wow-ui-source).
+- In-game report (2026-12-03): a line inside the native seal button raised
+  "Attempt to access forbidden object" from `SetValue`. The native line now
+  belongs to the stage, or with **Hide tracker when no seal is active** to a
+  clip open only while a seal is present. Retest pending.
+- The unlit emblem moved to its own frame above the line.
+- Local checks pass in Docker.
+- In game: otherwise not tested. Verify: no errors; the line matches
+  Blizzard's swing timer, also with that timer hidden; off-hand ignored; sample;
+  no seal; emblem over the line; all layouts' emblems and borders still correct.
+
 ### 2026-12-02: Settings sample border and swing bar defaults
 
 - The settings sample's no-seal phase played the combat-alert glow, which

@@ -544,6 +544,7 @@ function addon.CreateSettings(db, apply, frameName)
     When(Checkbox("Show duration bar under icon", function() return addon.PartKey(db, "showIconBar") end,
         true, false), IconLayout)
     When(Checkbox("Show countdown only when refresh is due", "counterMode", "refresh", "always"), OwnDisplay)
+    When(Checkbox("Show main-hand swing line", "swingLine", true, false), IsSwing)
     -- Twist of Light's Echo stacks, drawn in the middle of the bar.
     When(Selector("Echo emblem: ", "echoEmblem", addon.EchoEmblems), BarLayout)
     When(Checkbox("Show Echo border", "echoBorder", true, false), IconLayout)
