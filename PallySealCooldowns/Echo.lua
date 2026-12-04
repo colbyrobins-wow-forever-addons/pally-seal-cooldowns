@@ -16,11 +16,15 @@ local folder = "Interface\\AddOns\\PallySealCooldowns\\Emblems\\"
 local artWidth, artHeight = 128, 64
 local glowAlpha, burstAlpha = 0.7, 0.9
 
-function addon.EchoBarStyle(db)
-    return db.displayStyle == "bar" or db.displayStyle == "swing"
-end
+-- The border art: the large icon fills its inner edge; the Essential icon
+-- reaches the end of its outline.
+local borderInner, borderOuter = 25 * 26 / 30, 25 + 1.3
 
+-- Bars show the chosen emblem; icons show the segmented border.
 local function Art(db)
+    if db.displayStyle == "icon" then return db.echoBorder and "Border" or nil
+    elseif db.displayStyle == "essential" then return db.echoBorder and "BorderIn" or nil
+    elseif db.displayStyle ~= "bar" and db.displayStyle ~= "swing" then return nil end
     for _, choice in ipairs(addon.EchoEmblems) do
         if choice.key == db.echoEmblem then return choice.art end
     end
@@ -30,7 +34,15 @@ end
 -- none shows. From settings only: native aura geometry is secret.
 function addon.EchoLayout(db)
     local art = Art(db)
-    if not art or not addon.EchoBarStyle(db) then return nil end
+    if not art then return nil end
+    if db.displayStyle == "icon" or db.displayStyle == "essential" then
+        local size = addon.IconLayoutSize(db)
+        local essential = db.displayStyle == "essential"
+        local center = (essential and size or 56) / 2
+        local iconScale = size / 2 / (essential and borderOuter or borderInner)
+        return {art = art, x = center, y = -center, scale = iconScale,
+            width = artWidth * iconScale, height = artHeight * iconScale}
+    end
     local x, y, barWidth, scale
     if db.displayStyle == "swing" then
         local width, height = addon.SwingSize(db)
@@ -43,6 +55,11 @@ function addon.EchoLayout(db)
     -- The tallest art reaches 16 above and below its center; the bar's top is at -5.
     if db.displayStyle == "bar" and db.echoPosition == "above" then y = -3 + 16 * scale end
     return {art = art, x = x, y = y, scale = scale, width = artWidth * scale, height = artHeight * scale}
+end
+
+-- Top of the thin bar under an icon layout: clear of the border around the large icon.
+function addon.IconBarOffset(db)
+    return db.displayStyle == "icon" and db.echoBorder and -5 or -2
 end
 
 -- In the middle of the short bar the emblem takes the place of the seal name.

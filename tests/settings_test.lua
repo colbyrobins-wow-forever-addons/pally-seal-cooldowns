@@ -107,6 +107,7 @@ local order = {
     {"CheckButton", "Show status text"},
     {"CheckButton", "Show duration bar under icon"},
     {"CheckButton", "Show countdown only when refresh is due"},
+    {"CheckButton", "Show Echo border"},
     {"CheckButton", "Hide outside combat"},
     {"Slider", "Warning time: "},
     {"Button", "Warning color: "},
@@ -179,7 +180,7 @@ for _, widget in ipairs(widgets) do
     counts[widget.kind] = (counts[widget.kind] or 0) + 1
 end
 assert(counts.EditBox == counts.Slider, "Every slider has a value box")
-assert(counts.CheckButton == 15 and counts.Slider == 10, "No controls are lost")
+assert(counts.CheckButton == 16 and counts.Slider == 10, "No controls are lost")
 assert(counts.ScrollFrame == 1, "All settings share one scrolling page")
 
 -- General page.
@@ -565,7 +566,8 @@ assert(db.displayStyle == "essential" and essentialBar.value == false,
     "Choosing a layout refreshes its checkboxes")
 Choose("bar")
 assert(Shown("Slider", "Bar width: ") and not Shown("CheckButton", "Show duration bar under icon"))
-assert(Shown("Button", "Echo emblem: ") and not Shown("CheckButton", "Pulse emblem"))
+assert(not Shown("CheckButton", "Show Echo border"))
+assert(Shown("Button", "Echo emblem: ") and not Shown("CheckButton", "Pulse at 3"))
 db.echoEmblem = "crest"
 panel:Synchronize()
 assert(Shown("Button", "Emblem position: "), "The small icon bar chooses where its emblem goes")
@@ -574,7 +576,7 @@ panel:Synchronize()
 assert(not Shown("Button", "Emblem position: "))
 db.displayStyle = "bar"
 panel:Synchronize()
-assert(Shown("CheckButton", "Pulse emblem"), "The pulse option appears with an emblem")
+assert(Shown("CheckButton", "Pulse at 3"), "The pulse option appears with an emblem")
 db.echoEmblem = "none"
 panel:Synchronize()
 assert(Top(Find("Slider", "Bar width: ")) == Top(Find("Slider", "Display size: ")) - 60,
@@ -746,7 +748,7 @@ local alertsOnlyNote = TextShown("draws nothing")
 assert(alertsOnlyNote and not TextShown("A 52 px icon"),
     "The layout explains that Blizzard's Cooldown Manager shows the seal")
 assert(alertsOnlyNote.point[3] == -45, "The note sits directly under the layout choice")
-for _, hidden in ipairs({{"Button", "Echo emblem: "}, {"CheckButton", "Pulse emblem"}, {"CheckButton", "Lock tracker position"}, {"CheckButton", "Hide outside combat"},
+for _, hidden in ipairs({{"Button", "Echo emblem: "}, {"CheckButton", "Show Echo border"}, {"CheckButton", "Pulse at 3"}, {"CheckButton", "Lock tracker position"}, {"CheckButton", "Hide outside combat"},
     {"CheckButton", "Show countdown only"}, {"CheckButton", "Show seal name"}, {"CheckButton", "Show status text"},
     {"Slider", "Display size: "}, {"Button", "Reset position and size"},
     {"CheckButton", "Show duration bar under icon"}, {"Button", "Bar texture: "}, {"CheckButton", "Bar counts down"},

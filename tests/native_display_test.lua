@@ -393,6 +393,14 @@ for _, choice in ipairs({{"gems", "Gems"}, {"crest", "Crest"}, {"wax", "Wax"}, {
     assert(set.frame.point[2] == root and set.frame.point[4] == 213 and set.frame.point[5] == -15)
     assert(display.present.echoBase.texture:find(art .. "Base", 1, true))
 end
+-- Icon layouts: the segmented border, with its own sets.
+db.echoBorder, db.displayStyle = true, "icon"
+assert(display:Apply(db) and (Active()) == "Border" and display.present.bar.point[5] == -5)
+assert(display.present.echoBase.texture:find("BorderBase", 1, true))
+db.displayStyle = "essential"
+assert(display:Apply(db) and (Active()) == "BorderIn" and display.present.bar.point[5] == -2)
+db.echoBorder = false
+assert(display:Apply(db) and Active() == nil)
 -- Small icon layout: the middle emblem replaces the seal name, not the warning.
 db.displayStyle, db.echoPosition, db.showMissingText = "bar", "middle", true
 assert(addon.ShowsPart(db, "showSealName") and display:Apply(db))

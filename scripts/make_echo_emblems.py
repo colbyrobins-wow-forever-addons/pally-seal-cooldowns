@@ -14,7 +14,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from shapely.affinity import scale, translate
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
 OUT = Path("PallySealCooldowns/Emblems")
@@ -77,6 +77,17 @@ def gems():
     return [translate(gem(12, 9, 4), -32), translate(gem(12, 9, 4), 32), gem(17, 14, 6)]
 
 
+def border(inner):
+    """A frame around an icon: left and right halves, then the top. Outer half 25."""
+    outer = 25
+    ring = box(-outer + 3, -outer + 3, outer - 3, outer - 3).buffer(3).difference(
+        box(-inner + 1, -inner + 1, inner - 1, inner - 1).buffer(1))
+    top = Polygon([(0, 0), (-40, -40), (40, -40)])
+    sides = ring.difference(top.buffer(0.4))
+    return [sides.intersection(box(-40, -40, -0.6, 40)), sides.intersection(box(0.6, -40, 40, 40)),
+            ring.intersection(top.buffer(-0.4))]
+
+
 def solid(shape):
     """The shape without its cut details, for outlines and halos."""
     closed = shape.buffer(CUT + 0.1).buffer(-CUT - 0.1)
@@ -111,7 +122,7 @@ def tinted(shape, rgb, size, blur=0):
     return image
 
 
-def write_design(name, pieces):
+def write_design(name, pieces, within=None):
     solids = [solid(piece) for piece in pieces]
     outline = unary_union([part.buffer(OUTLINE) for part in solids])
     rim = unary_union([part.buffer(0.2).difference(part.buffer(-0.8)) for part in solids])
@@ -124,7 +135,10 @@ def write_design(name, pieces):
     def halo(shape, spread, blur):
         image = tinted(shape.buffer(spread), (255, 255, 255), 128, blur)
         # Keep the dark outline and the pieces clear of the halo.
-        image.putalpha(ImageChops.subtract(image.getchannel("A"), inside))
+        alpha = ImageChops.subtract(image.getchannel("A"), inside)
+        if within is not None:
+            alpha = ImageChops.multiply(alpha, mask(within, 128))
+        image.putalpha(alpha)
         return image
     for index, piece in enumerate(pieces):
         tinted(piece, (255, 255, 255), 256).save(OUT / f"{name}Lit{index + 1}.tga")
@@ -136,3 +150,7 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     for design, build in (("Crest", crest), ("Wax", wax), ("Gems", gems)):
         write_design(design, build())
+    # Around the large icon, whose edge is the inner one; and over the edge of
+    # the Essential icon, glowing only inward to spare its neighbors.
+    write_design("Border", border(25 * 26 / 30))
+    write_design("BorderIn", border(21), box(-25, -25, 25, 25))

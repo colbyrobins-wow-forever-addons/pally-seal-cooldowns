@@ -546,11 +546,12 @@ function addon.CreateSettings(db, apply, frameName)
     When(Checkbox("Show countdown only when refresh is due", "counterMode", "refresh", "always"), OwnDisplay)
     -- Twist of Light's Echo stacks, drawn in the middle of the bar.
     When(Selector("Echo emblem: ", "echoEmblem", addon.EchoEmblems), BarLayout)
+    When(Checkbox("Show Echo border", "echoBorder", true, false), IconLayout)
     When(Selector("Emblem position: ", "echoPosition", addon.EchoPositions),
         function() return Style() == "bar" and addon.EchoLayout(db) ~= nil end)
     When(Hint("Middle of bar hides the seal name while a seal is active."),
         function() return addon.EchoReplacesName(db) end)
-    When(Checkbox("Pulse emblem at 3 Echoes", "echoPulse", true, false),
+    When(Checkbox("Pulse at 3 Echoes", "echoPulse", true, false),
         function() return addon.EchoLayout(db) ~= nil end)
     When(Checkbox("Hide outside combat", "hideOutOfCombat", true, false), OwnDisplay)
 

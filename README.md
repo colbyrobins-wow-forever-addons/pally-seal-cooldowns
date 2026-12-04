@@ -165,11 +165,14 @@ was found.
 **Echo emblem** (Swing timer bar and Small icon layouts). With the Retribution
 talent Twist of Light, your seal builds **Echo of \<Seal\>** stacks. Choose a
 **Winged crest**, **Wax seals**, or **Three gems** under **What to show** and one
-piece lights per stack, up to three, in the stored seal's color. **Pulse emblem
-at 3 Echoes** adds a pulsing halo when it is complete. The emblem is off by
+piece lights per stack, up to three, in the stored seal's color. **Pulse at
+3 Echoes** adds a pulsing halo when it is complete. The emblem is off by
 default, and its unlit pieces show whenever the bar does. On the Small icon
 layout, **Emblem position** puts it in the **Middle of bar**, where it replaces
 the seal name while a seal is active, or **Above bar**, which keeps the name.
+On the Large icon and
+Essential Cooldowns icon layouts, **Show Echo border** (off by default) lights a
+border around the icon instead: left half, right half, then the top.
 Blizzard supplies the stack count, so the addon never reads it in combat. Echoes
 of two seals at once draw over each other.
 

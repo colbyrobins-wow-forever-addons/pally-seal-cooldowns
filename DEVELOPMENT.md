@@ -86,6 +86,16 @@ status. Entries from shipped releases are in `docs/development-history.md`.
   the seal name while a seal is active (missing-seal text still shows, without
   the unlit emblem); above keeps the name. In game: not tested.
 
+### 2026-12-03: Echo border on icon layouts
+
+- **Show Echo border** (off by default) on the Large and Essential icon layouts:
+  a segmented border using the emblem's native sets. It surrounds the large icon
+  (its thin bar moves down 3 px) and lies over the Essential icon's edge,
+  glowing inward only so neighbors stay clear.
+- Local checks pass in Docker.
+- In game: not tested. Verify: fit on both icons and with custom icon borders;
+  Essential icon size changes; neighbors uncovered; 1 to 3 stacks in combat.
+
 ### 2026-12-02: Settings sample border and swing bar defaults
 
 - The settings sample's no-seal phase played the combat-alert glow, which

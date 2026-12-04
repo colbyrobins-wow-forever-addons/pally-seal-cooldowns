@@ -26,7 +26,7 @@ addon.NormalizeDisplayOptions(db)
 assert(db.echoEmblem == "none" and db.echoPulse and addon.EchoLayout(db) == nil, "Off by default")
 local bad = {echoEmblem = "sparkles", echoPulse = false}
 addon.NormalizeDisplayOptions(bad)
-assert(bad.echoEmblem == "none" and bad.echoPulse == false)
+assert(bad.echoEmblem == "none" and bad.echoBorder == false and bad.echoPulse == false)
 
 -- Centered on the bar, sized by it, with every art file present.
 db.echoEmblem = "crest"
@@ -58,6 +58,25 @@ for _, style in ipairs({"icon", "essential", "blizzard"}) do
     assert(addon.EchoLayout(db) == nil, "Bar layouts only")
 end
 db.displayStyle = "swing"
+
+-- The icon layouts have their own segmented border.
+db.displayStyle, db.echoBorder = "icon", true
+box = addon.EchoLayout(db)
+assert(box.art == "Border" and box.x == 28 and box.y == -28 and math.abs(box.scale - 1.2) < 1e-9)
+assert(addon.IconBarOffset(db) == -5, "The thin bar clears the border")
+db.displayStyle, db.cdmIconSize = "essential", 40
+box = addon.EchoLayout(db)
+assert(box.art == "BorderIn" and box.x == 20 and box.y == -20 and math.abs(box.scale * 26.3 - 20) < 1e-9)
+assert(addon.IconBarOffset(db) == -2 and not addon.EchoReplacesName(db))
+db.displayStyle = "blizzard"
+assert(addon.EchoLayout(db) == nil)
+db.displayStyle, db.echoBorder = "swing", false
+assert(addon.EchoLayout(db).art == "Crest", "Bars keep their emblem")
+for _, art in ipairs({"Border", "BorderIn"}) do
+    for _, file in ipairs({"Base", "Lit1", "Lit2", "Lit3", "Glow1", "Glow2", "Glow3", "Burst"}) do
+        assert(io.open("PallySealCooldowns/Emblems/" .. art .. file .. ".tga", "rb")):close()
+    end
+end
 
 -- Fallback and sample.
 local echo = addon.CreateLegacyEcho(Region(), Region())
