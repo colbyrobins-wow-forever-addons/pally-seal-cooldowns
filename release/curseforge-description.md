@@ -8,6 +8,8 @@ Keep track of your paladin seals with clear countdowns, refresh reminders, and a
 - **Attaches to the Essential Cooldowns bar:** the Essential Cooldowns icon layout attaches to any side of Blizzard's bar with an adjustable gap and follows the bar when you move it in Edit Mode.
 - **Native seal tracking:** Blizzard manages the main icon and bar directly, including removal while combat aura data is restricted. Unsupported clients retain estimated tracking.
 - **Seal changes:** native bindings update the icon, name, countdown, and bar when the active seal changes. The fallback tracker uses cast estimates.
+- **Twist of Light Echoes:** optional displays light one piece per Echo stack, up to three, in the stored seal's color, and pulse at three. The bar layouts show a winged crest, wax seals, or three gems; the icon layouts light a border around the icon. Blizzard supplies the stack count, so they work in combat.
+- **Swing timer bar extras:** optionally show the active seal's name instead of "Seal Timer", and a thin main-hand swing line under the top border that works in combat.
 - **Refresh reminders:** configurable warning threshold, a choice of warning colors, a warning sound that works in combat, and optional countdown numbers that appear only when a refresh is due.
 - **Missing-seal visuals:** shows a placeholder icon, text, glow, and bounce without reading restricted buff state in addon Lua. Choose the combat alert (glow, bounce, both, or none), the placeholder icon, a "!" or "0.0" symbol or none, and whether the text appears, or hide the tracker until a seal is cast.
 - **Sound settings:** separate refresh/missing sounds chosen from dropdown menus, with 17 built-in choices: game sounds (raid warning, whisper, soft UI click, ready check, alarm clock) and original bundled sounds (gentle chime, double chime, bright bell, glass ping, rising arpeggio, holy shimmer, harp pluck, soft gong, wood block, bubble pop, urgent beeps, and a cat meow). Installed SharedMedia sounds are listed too. Picking a sound plays it; audio-channel selection and test buttons are included. Combat sound limitations are described below.
@@ -33,15 +35,15 @@ All presets work without extra downloads. Optional **LibSharedMedia-3.0** suppor
 
 Open **Options > AddOns > Pally Seal Cooldowns**, type **`/psc`**, or click the minimap seal icon.
 
-Settings are organized into pages:
+Settings are one scrolling page in setup order, also available in a movable window:
 
-- **General:** position lock, combat-only visibility, text toggles, warning time, and size.
-- **Layout:** the five layouts with each one's options: bar width, texture, and direction, and where the Essential Cooldowns icon attaches to Blizzard's bar.
-- **Alerts:** refresh and missing-seal sounds, combat-only options, audio channel, sound previews, and what the tracker shows when no seal is active.
-- **Appearance:** fonts, outlines, borders, and warning color.
-- **Presets:** the six built-in styles.
+- **Layout:** the five layouts.
+- **Position & size:** position lock, size, bar width and height, and where the Essential Cooldowns icon attaches to Blizzard's bar.
+- **What to show:** text, duration bar, Echo emblem or border, swing line, and combat-only visibility.
+- **Refresh warning** and **No seal active:** timing, colors, visuals, and sounds for each alert, with Test buttons.
+- **Style:** the six presets, fonts, outlines, borders, and bar texture.
 
-Each page shows only the options that apply to the chosen layout. Every slider has < and > buttons that move it one step and a box where you can type an exact value. Changes apply immediately outside combat; native layout/appearance changes made during combat apply afterward. Presets change appearance without altering your timing, sound, position, or visibility settings.
+Only the options that apply to the chosen layout are shown. While settings are open out of combat, the tracker loops a sample seal so you can see each change without casting. Every slider has < and > buttons that move it one step and a box where you can type an exact value. Changes apply immediately outside combat; native layout/appearance changes made during combat apply afterward. Presets change appearance without altering your timing, sound, position, or visibility settings.
 
 ## Compatibility
 

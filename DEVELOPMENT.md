@@ -66,6 +66,16 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-03: 0.1.28 release preparation
+
+- User chose version 0.1.28 and, asked about the Echo border, Emblem position,
+  the fixed swing line, and the active seal name (listed as untested in the
+  entries below), answered that all were tested and to publish. Recorded as
+  in-game acceptance and publish authorization; no per-scenario results given.
+- Scope since `v0.1.27`: the entries below down to "One-page settings".
+- Updated the TOC, README (including the one-page settings), changelog,
+  CurseForge description, and upload guide.
+
 ### 2026-12-03: Echo emblem on bar layouts
 
 - `Echo.lua`: crest, wax seals, or gems (off by default) on the swing and bar

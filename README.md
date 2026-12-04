@@ -3,7 +3,7 @@
 Development follows [the test-before-version workflow](DEVELOPMENT.md): changes
 are tracked in Git and tested in game before a new release version is assigned.
 
-Version **0.1.27** uses Blizzard-managed aura displays for the main
+Version **0.1.28** uses Blizzard-managed aura displays for the main
 icon and bar when supported by the client. Seal visibility, name, countdown, and
 bar progress update natively, including removal during restricted combat. The
 missing-seal icon/text and combat animation use native layout clipping, without
@@ -105,19 +105,21 @@ AddOns screen, and log into a paladin.
 ## Use
 
 Open **Options > AddOns > Pally Seal Cooldowns**, click the paladin seal icon
-beside the minimap, or type `/psc` or `/psc settings` to open the same settings
-page. Settings are split into a **General** page (the addon's own category)
-and **Layout**, **Alerts**, **Appearance**, and **Presets** sub-pages listed
-beneath it. Each page scrolls on its own.
+beside the minimap, or type `/psc` or `/psc settings`. The last two open the
+same settings in a movable window that remembers its place; the AddOns page has
+an **Open movable window** button. Settings are one scrolling page in setup
+order: **Layout**, **Position & size**, **What to show**, **Refresh warning**,
+**No seal active**, and **Style**. While settings are open out of combat, the
+tracker shows a looping sample seal so changes can be seen without casting.
 Drag the minimap icon to reposition it; its position is saved.
 Changes apply immediately and are saved automatically.
 Enable **Hide outside combat** to show the tracker only during combat. The
 minimap settings button stays available. This setting is off by default.
 
-The **Layout** page picks one of five layouts. Each page shows only the
+**Layout** picks one of five layouts. The page shows only the
 settings that apply to the chosen layout (and hides, for example, border color
 when Border is None), so changing layout changes which options are listed.
-Display size on the General page scales every layout.
+**Display size** scales every layout.
 - **Large icon** (default): a 52-pixel icon. Uncheck **Show duration bar under
   icon** to remove the thin bar beneath it.
 - **Small icon with timer bar**: a 30-pixel icon with a horizontal duration bar
@@ -139,13 +141,12 @@ Display size on the General page scales every layout.
   copies the width, height, and display size of Blizzard's main-hand timer as
   currently set in Edit Mode. It uses **Swing bar width**
   (213–852 pixels), **Bar texture** (Game default keeps the main-hand fill), and
-  **Bar counts down**; setting **Border** to None on the Appearance page removes
+  **Bar counts down**; setting **Border** to None removes
   the frame.
 - **Blizzard Cooldown Manager**: for seals tracked in Blizzard's own Cooldown
   Manager. This addon draws nothing and keeps only its sound alerts: the refresh
-  and missing-seal sounds on the Alerts page. **Refresh warning** on the General
-  page still sets how many seconds before the seal ends the refresh sound plays.
-  The settings pages hide every option that only changes the tracker's look or
+  and missing-seal sounds. **Warning time** still sets how many seconds before the seal ends the refresh sound plays.
+  The settings page hides every option that only changes the tracker's look or
   position, and presets do not apply. Add your seals in Blizzard's Cooldown
   Manager settings.
 
@@ -184,7 +185,7 @@ text** is on. A long name is shortened to stay clear of an Echo emblem.
 under the bar's top border that fills with each main-hand swing. It works in
 combat and does not need Blizzard's own swing timer to be shown.
 
-The **Alerts** page's **When no seal is active** section controls the
+The **No seal active** section controls the
 missing-seal state:
 - **Combat alert**: glow and bounce (default), glow only, bounce only, or none.
 - **Hide tracker when no seal is active**: shows nothing until a seal is cast.
@@ -195,7 +196,7 @@ missing-seal state:
   swing timer.
 - **Placeholder icon**: the default icon or one of the seal icons.
 
-**Warning color** on the Appearance page sets the color for a due refresh and a
+**Warning color** in the Refresh warning section sets the color for a due refresh and a
 missing seal: red (default), orange, yellow, Paladin pink, or white.
 Settings also include independent
 seal-name and status-text visibility, and separate refresh and missing-seal
@@ -218,18 +219,18 @@ leaving combat. The Blizzard-managed display plays it only outside combat, as
 described at the top of this page. Restricted aura data and expired estimates do not trigger
 missing-seal sounds. Audio settings apply even when the tracker is hidden outside
 combat.
-Choosing a sound from its dropdown plays it once so you can hear it. Use **Test refresh
-sound** or **Test missing sound** to preview on the shared Master, SFX, or Dialog
+Choosing a sound from its dropdown plays it once so you can hear it. Use the **Test**
+button beside a sound to preview on the shared Master, SFX, or Dialog
 channel. Previews work regardless of enable and combat-only settings.
 The bar style uses Retail cooldown-manager bar and frame textures when present,
 with a compact layout (220 by 30 pixels at the default bar width), gold fill,
 white name, and right-aligned timer.
-The window includes position lock, sound, countdown visibility, warning time,
+The page includes position lock, sound, countdown visibility, warning time,
 size, and position reset. **Reset position and size** also restores the current
 layout's bar width, or the Essential icon's size, snap position, and gap. `/psc`
 also opens it.
 
-Use the **Appearance** sub-page for font, outline, shadow, border, and bar
+Use the **Style** section for font, outline, shadow, border, and bar
 texture controls. Countdown and seal-name font sizes are independent; 0 keeps
 the layout's original size, and custom sizes start at 8 pixels. Choices such as
 font, border, and colors are dropdown menus; on a client without Blizzard's
@@ -243,7 +244,7 @@ Default restores the original layout fonts and artwork.
 Three additional presets are included: **Classic Gold** uses a gold tooltip
 border with outlined text; **Paladin Pink** uses Arial Narrow and a pink solid
 border; **Clean Text** uses Arial Narrow, text shadows, and no border. All six
-preset buttons are on the **Presets** sub-page and work without extra media
+preset buttons are at the top of **Style** and work without extra media
 packs. On the **Swing timer bar** layout, Default restores Blizzard's swing
 timer look (fill, frame, fonts, a bar that fills up, and 0.0 with no seal); the
 other presets change only text styling and keep the bar's art, and Classic Gold
@@ -257,10 +258,8 @@ Choices refresh when the settings page opens. Missing media falls back to
 the original appearance while retaining the saved choice. Masque support is
 not included in this release.
 
-On older clients, the pages use the legacy AddOns options category and its
-nested sub-categories. If the settings API cannot nest sub-pages, or neither
-settings API is available, `/psc` shows the same pages behind tabs in one view
-(a standalone window in the latter case).
+On older clients, the page uses the legacy AddOns options category. `/psc` opens
+the standalone window either way.
 Open settings outside combat; registration deferred during combat is retried
 after combat ends.
 
