@@ -59,6 +59,13 @@ for _, style in ipairs({"icon", "essential", "blizzard"}) do
 end
 db.displayStyle = "swing"
 
+-- The swing label stops short of the emblem.
+db.displayStyle, db.swingWidth, db.swingHeight = "swing", 426, 30
+assert(addon.SwingLabelWidth(db) == 213 - 64 - 5 - 12)
+db.echoEmblem = "none"
+assert(addon.SwingLabelWidth(db) == 426 - 65)
+db.echoEmblem = "crest"
+assert(not addon.SwingNamesSeal(db))
 -- The icon layouts have their own segmented border.
 db.displayStyle, db.echoBorder = "icon", true
 box = addon.EchoLayout(db)

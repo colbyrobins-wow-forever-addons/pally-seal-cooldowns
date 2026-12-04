@@ -536,7 +536,7 @@ function addon.CreateSettings(db, apply, frameName)
     end), OwnDisplay)
 
     When(Section("What to show"), OwnDisplay)
-    -- The swing bar shows the fixed "Seal Timer" title instead.
+    -- The swing bar has its own label option below.
     When(Checkbox("Show seal name", function() return addon.PartKey(db, "showSealName") end, true, false),
         function() return OwnDisplay() and not IsSwing() end)
     When(Checkbox("Show status text", function() return addon.PartKey(db, "showStatusText") end, true, false),
@@ -544,6 +544,7 @@ function addon.CreateSettings(db, apply, frameName)
     When(Checkbox("Show duration bar under icon", function() return addon.PartKey(db, "showIconBar") end,
         true, false), IconLayout)
     When(Checkbox("Show countdown only when refresh is due", "counterMode", "refresh", "always"), OwnDisplay)
+    When(Checkbox("Show active seal instead of Seal Timer", "swingSealName", true, false), IsSwing)
     When(Checkbox("Show main-hand swing line", "swingLine", true, false), IsSwing)
     -- Twist of Light's Echo stacks, drawn in the middle of the bar.
     When(Selector("Echo emblem: ", "echoEmblem", addon.EchoEmblems), BarLayout)

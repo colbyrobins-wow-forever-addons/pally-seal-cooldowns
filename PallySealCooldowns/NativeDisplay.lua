@@ -117,6 +117,8 @@ local function Style(view, db, missing, iconSize)
     view.cooldown:SetAlpha(swing and 0 or 1)
     view.back:SetAlpha(swing and 0 or 1)
     view.name:SetFontObject(swing and "GameFontHighlightSmall" or "GameFontNormalSmall")
+    if swing then addon.MatchSwingFont(view.name, "label") end
+    view.name:SetWordWrap(not swing)
     -- ApplyFont treats the current font as the game default, so reset every
     -- styled text first; otherwise a previous font, outline, or size sticks.
     view.label:SetFontObject("GameFontHighlightSmall")
@@ -130,7 +132,7 @@ local function Style(view, db, missing, iconSize)
         view.bar:SetSize(width - 2 * insetX, height - 2 * insetY)
         view.bar:SetPoint("TOPLEFT", view.frame, "TOPLEFT", insetX, -insetY)
         view.name:SetPoint("LEFT", view.bar, "LEFT", 10, 0)
-        view.name:SetWidth(width - 65)
+        view.name:SetWidth(addon.SwingLabelWidth(db))
         view.name:SetJustifyH("LEFT")
         view.timer:SetFontObject("GameFontHighlightSmall")
         addon.MatchSwingFont(view.timer, "timer")
@@ -177,14 +179,15 @@ local function Style(view, db, missing, iconSize)
     view.bar:SetStatusBarColor(addon.ActiveBarRGB(db))
     -- Missing-seal text also needs its own toggle; active text ignores it.
     local missingText = not missing or db.showMissingText ~= false
-    view.name:SetShown(addon.ShowsPart(db, "showSealName") and missingText and not swing
+    local named = addon.SwingNamesSeal(db, missing)
+    view.name:SetShown(named or addon.ShowsPart(db, "showSealName") and missingText and not swing
         and (missing or not addon.EchoReplacesName(db)))
     view.label:ClearAllPoints()
     view.label:SetPoint("LEFT", view.bar, "LEFT", 10, 0)
     view.label:SetText(addon.SwingLabel)
     -- A fixed title like Blizzard's "Main Hand": seal-name and missing-text
-    -- options do not hide it.
-    view.label:SetShown(swing)
+    -- options do not hide it. The seal's name can replace it.
+    view.label:SetShown(swing and not named)
     addon.ApplyFont(view.label, db, db.nameSize)
     view.status:SetShown(addon.ShowsPart(db, "showStatusText") and missingText)
     addon.ApplyFont(view.name, db, db.nameSize)
@@ -379,8 +382,8 @@ function methods:Apply(db)
         barOptions.direction = Enum.StatusBarTimerDirection.RemainingTime
     end
     self.button:SetDurationBar(self.present.bar, barOptions)
-    -- The swing timer bar shows its own fixed label instead of the bound seal name.
-    if addon.ShowsPart(db, "showSealName") and db.displayStyle ~= "swing"
+    -- The swing timer bar shows its own fixed label unless the seal's name replaces it.
+    if addon.SwingNamesSeal(db) or addon.ShowsPart(db, "showSealName") and db.displayStyle ~= "swing"
         and not addon.EchoReplacesName(db) then self.button:SetSpellName(self.present.name)
     else self.button:ClearSpellName() end
     local warningOptions = BindDurationText(self.button, self.present, db)

@@ -188,6 +188,7 @@ ApplyLayout = function()
     glow:SetPoint("TOPLEFT", icon, "TOPLEFT", -20, 20)
     glow:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 20, -20)
     local swing = db.displayStyle == "swing"
+    title:SetWordWrap(not swing)
     icon:SetAlpha(swing and 0 or 1)
     cooldown:SetAlpha(swing and 0 or 1)
     if swing then
@@ -207,7 +208,7 @@ ApplyLayout = function()
         bar:SetAlpha(1)
         bar:SetStatusBarTexture(addon.SwingFill(db) or "Interface\\TargetingFrame\\UI-StatusBar")
         title:SetPoint("LEFT", bar, "LEFT", 10, 0)
-        title:SetWidth(width - 65)
+        title:SetWidth(addon.SwingLabelWidth(db))
         title:SetFontObject("GameFontHighlightSmall")
         addon.MatchSwingFont(title, "label")
         title:SetTextColor(1, 1, 1)
@@ -403,8 +404,9 @@ local function OnNativeDisplayReady()
 end
 
 -- The swing timer bar keeps a fixed label, like Blizzard's "Main Hand".
-local function SetTitle(text)
-    title:SetText(db.displayStyle == "swing" and addon.SwingLabel or text)
+local function SetTitle(text, missing)
+    title:SetText(db.displayStyle == "swing" and not addon.SwingNamesSeal(db, missing)
+        and addon.SwingLabel or text)
 end
 
 -- While settings are open out of combat, the tracker loops a sample seal so
@@ -529,7 +531,7 @@ local function Render()
             icon:SetTexture("Interface\\Icons\\Spell_Holy_SealOfMight")
             return
         end
-        SetTitle("No active seal")
+        SetTitle("No active seal", true)
         timer:SetText(addon.MissingSymbol(db))
         status:SetText("CAST A SEAL")
         SetVisualState("missing")

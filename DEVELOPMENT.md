@@ -111,6 +111,13 @@ status. Entries from shipped releases are in `docs/development-history.md`.
   Blizzard's swing timer, also with that timer hidden; off-hand ignored; sample;
   no seal; emblem over the line; all layouts' emblems and borders still correct.
 
+### 2026-12-03: Active seal on the swing bar
+
+- **Show active seal instead of Seal Timer** (off by default): the native seal
+  name replaces the fixed label. Local checks pass in Docker. In game: not
+  tested. Verify: the name in combat and after seal changes, its font and fit
+  beside an emblem, and the no-seal text.
+
 ### 2026-12-02: Settings sample border and swing bar defaults
 
 - The settings sample's no-seal phase played the combat-alert glow, which

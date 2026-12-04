@@ -176,6 +176,10 @@ border around the icon instead: left half, right half, then the top.
 Blizzard supplies the stack count, so the addon never reads it in combat. Echoes
 of two seals at once draw over each other.
 
+**Show active seal instead of Seal Timer** (Swing timer bar, off by default) puts
+the active seal's name on the bar, or "No active seal" while **Show missing-seal
+text** is on. A long name is shortened to stay clear of an Echo emblem.
+
 **Show main-hand swing line** (Swing timer bar, off by default) adds a thin line
 under the bar's top border that fills with each main-hand swing. It works in
 combat and does not need Blizzard's own swing timer to be shown.

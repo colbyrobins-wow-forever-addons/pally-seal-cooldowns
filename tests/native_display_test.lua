@@ -405,6 +405,16 @@ assert(display:Apply(db) and line.parent == display.presentClip, "Hides with the
 db.hideWhenMissing, db.displayStyle = false, "bar"
 assert(display:Apply(db) and not line.shown)
 db.swingLine = false
+-- The swing bar's label can be the active seal, or the missing-seal text.
+db.displayStyle, db.swingSealName, db.showMissingText = "swing", false, true
+assert(display:Apply(db) and slots.Seal.spellName == false and display.present.label.shown and not display.present.name.shown)
+db.swingSealName = true
+assert(display:Apply(db) and slots.Seal.spellName == display.present.name)
+assert(display.present.name.shown and not display.present.label.shown)
+assert(display.missing.name.shown and not display.missing.label.shown)
+db.showMissingText = false
+assert(display:Apply(db) and display.missing.label.shown and not display.missing.name.shown and display.present.name.shown)
+db.swingSealName, db.showMissingText = false, true
 -- Icon layouts: the segmented border, with its own sets.
 db.echoBorder, db.displayStyle = true, "icon"
 assert(display:Apply(db) and (Active()) == "Border" and display.present.bar.point[5] == -5)

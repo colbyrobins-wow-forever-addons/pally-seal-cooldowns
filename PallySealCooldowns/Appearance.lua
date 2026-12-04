@@ -240,6 +240,7 @@ function addon.NormalizeDisplayOptions(db)
     db.hideWhenMissing = db.hideWhenMissing == true
     if not Choice(addon.EchoEmblems, db.echoEmblem) then db.echoEmblem = "none" end
     if not Choice(addon.EchoPositions, db.echoPosition) then db.echoPosition = "middle" end
+    db.swingSealName = db.swingSealName == true
     db.swingLine = db.swingLine == true
     db.echoBorder = db.echoBorder == true
     db.echoPulse = db.echoPulse ~= false
@@ -308,6 +309,20 @@ local swingCorners = {"TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT"}
 function addon.HasSwingAtlas()
     return C_Texture and C_Texture.GetAtlasInfo
         and C_Texture.GetAtlasInfo(addon.SwingAtlas.frame) and true or false
+end
+
+-- True when the swing bar's label is the seal's name, or the missing-seal text,
+-- instead of the fixed title.
+function addon.SwingNamesSeal(db, missing)
+    return db.displayStyle == "swing" and db.swingSealName == true
+        and (not missing or db.showMissingText ~= false)
+end
+
+-- Room for the swing bar's label, clear of the timer or an emblem.
+function addon.SwingLabelWidth(db)
+    local width = addon.SwingSize(db)
+    local box = addon.EchoLayout(db)
+    return box and math.max(40, box.x - box.width / 2 - addon.SwingInsetX - 12) or width - 65
 end
 
 function addon.SwingSize(db)
