@@ -3,7 +3,7 @@
 Development follows [the test-before-version workflow](DEVELOPMENT.md): changes
 are tracked in Git and tested in game before a new release version is assigned.
 
-Version **0.1.28** uses Blizzard-managed aura displays for the main
+Version **0.1.29** uses Blizzard-managed aura displays for the main
 icon and bar when supported by the client. Seal visibility, name, countdown, and
 bar progress update natively, including removal during restricted combat. The
 missing-seal icon/text and combat animation use native layout clipping, without
@@ -165,8 +165,10 @@ was found.
 
 **Echo emblem** (Swing timer bar and Small icon layouts). With the Retribution
 talent Twist of Light, your seal builds **Echo of \<Seal\>** stacks. Choose a
-**Winged crest**, **Wax seals**, or **Three gems** under **What to show** and one
-piece lights per stack, up to three, in the stored seal's color. **Pulse at
+**Winged crest**, **Wax seals**, **Three gems**, **Seal icons (circles)**, or
+**Seal icons (squares)** under **What to show** and one piece lights per stack,
+up to three, in the stored seal's color. The seal icon emblems show the echoed
+seal's icon in each lit slot. **Pulse at
 3 Echoes** adds a pulsing halo when it is complete. The emblem is off by
 default, and its unlit pieces show whenever the bar does. On the Small icon
 layout, **Emblem position** puts it in the **Middle of bar**, where it replaces
@@ -176,6 +178,15 @@ Essential Cooldowns icon layouts, **Show Echo border** (off by default) lights a
 border around the icon instead: left half, right half, then the top.
 Blizzard supplies the stack count, so the addon never reads it in combat. Echoes
 of two seals at once draw over each other.
+
+**Unsealed Wrath** sounds (any layout, off by default): **Play sound at
+3 Echoes** and **Play sound when Echoes are unleashed**, each with its own sound
+choice (defaults: holy shimmer and radiant burst). Echo stacks are hidden in
+combat, so the addon counts melee swings with the active seal that come with a
+buff change (a landed hit stores or refreshes an Echo; a miss changes nothing).
+A swing with a different seal while Echoes are stored is the unleash. An
+unrelated buff change at the same moment as a miss can still count it, so a
+sound can rarely be off by one.
 
 **Show active seal instead of Seal Timer** (Swing timer bar, off by default) puts
 the active seal's name on the bar, or "No active seal" while **Show missing-seal
@@ -200,10 +211,12 @@ missing-seal state:
 missing seal: red (default), orange, yellow, Paladin pink, or white.
 Settings also include independent
 seal-name and status-text visibility, and separate refresh and missing-seal
-sounds. Game sounds: raid warning, whisper, soft UI click, ready check, and
-alarm clock. Bundled original sounds: gentle chime, double chime, bright bell,
+sounds. Game sounds: raid warning, whisper, soft UI click, ready check, alarm
+clock, orb impact, power rank up, War Mode on, specialization activate, and
+reforge. Bundled original sounds: gentle chime, double chime, bright bell,
 glass ping, rising arpeggio, holy shimmer, harp pluck, soft gong, wood block,
-bubble pop, urgent beeps, and cat meow. Installed SharedMedia sounds are listed after the
+bubble pop, urgent beeps, radiant burst, hammer of light, triple strike, echo
+release, and cat meow. Installed SharedMedia sounds are listed after the
 built-in choices; if a chosen SharedMedia sound is later removed, the alert
 falls back to raid warning. New settings use
 the bundled gentle chime for refresh and raid warning for a missing seal;
@@ -219,7 +232,8 @@ leaving combat. The Blizzard-managed display plays it only outside combat, as
 described at the top of this page. Restricted aura data and expired estimates do not trigger
 missing-seal sounds. Audio settings apply even when the tracker is hidden outside
 combat.
-Choosing a sound from its dropdown plays it once so you can hear it. Use the **Test**
+Choosing a sound from its dropdown plays it once so you can hear it, as does
+each step of the < and > arrows beside every dropdown. Use the **Test**
 button beside a sound to preview on the shared Master, SFX, or Dialog
 channel. Previews work regardless of enable and combat-only settings.
 The bar style uses Retail cooldown-manager bar and frame textures when present,

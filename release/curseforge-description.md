@@ -8,11 +8,13 @@ Keep track of your paladin seals with clear countdowns, refresh reminders, and a
 - **Attaches to the Essential Cooldowns bar:** the Essential Cooldowns icon layout attaches to any side of Blizzard's bar with an adjustable gap and follows the bar when you move it in Edit Mode.
 - **Native seal tracking:** Blizzard manages the main icon and bar directly, including removal while combat aura data is restricted. Unsupported clients retain estimated tracking.
 - **Seal changes:** native bindings update the icon, name, countdown, and bar when the active seal changes. The fallback tracker uses cast estimates.
-- **Twist of Light Echoes:** optional displays light one piece per Echo stack, up to three, in the stored seal's color, and pulse at three. The bar layouts show a winged crest, wax seals, or three gems; the icon layouts light a border around the icon. Blizzard supplies the stack count, so they work in combat.
+- **Twist of Light Echoes:** optional displays light one piece per Echo stack, up to three, in the stored seal's color, and pulse at three. The bar layouts show a winged crest, wax seals, three gems, or the echoed seal's icon in three circles or squares; the icon layouts light a border around the icon. Blizzard supplies the stack count, so they work in combat.
 - **Swing timer bar extras:** optionally show the active seal's name instead of "Seal Timer", and a thin main-hand swing line under the top border that works in combat.
+- **Unsealed Wrath sounds:** optional sounds when you reach 3 Echoes and when they are unleashed, each with its own sound choice. In combat the addon counts your melee hits with the active seal, skipping misses, so a sound can rarely be off by one.
+
 - **Refresh reminders:** configurable warning threshold, a choice of warning colors, a warning sound that works in combat, and optional countdown numbers that appear only when a refresh is due.
 - **Missing-seal visuals:** shows a placeholder icon, text, glow, and bounce without reading restricted buff state in addon Lua. Choose the combat alert (glow, bounce, both, or none), the placeholder icon, a "!" or "0.0" symbol or none, and whether the text appears, or hide the tracker until a seal is cast.
-- **Sound settings:** separate refresh/missing sounds chosen from dropdown menus, with 17 built-in choices: game sounds (raid warning, whisper, soft UI click, ready check, alarm clock) and original bundled sounds (gentle chime, double chime, bright bell, glass ping, rising arpeggio, holy shimmer, harp pluck, soft gong, wood block, bubble pop, urgent beeps, and a cat meow). Installed SharedMedia sounds are listed too. Picking a sound plays it; audio-channel selection and test buttons are included. Combat sound limitations are described below.
+- **Sound settings:** separate refresh/missing sounds chosen from dropdown menus, with 26 built-in choices: game sounds (raid warning, whisper, soft UI click, ready check, alarm clock, orb impact, power rank up, War Mode on, specialization activate, reforge) and original bundled sounds (gentle chime, double chime, bright bell, glass ping, rising arpeggio, holy shimmer, harp pluck, soft gong, wood block, bubble pop, urgent beeps, radiant burst, hammer of light, triple strike, echo release, and a cat meow). Installed SharedMedia sounds are listed too. Picking a sound plays it; audio-channel selection and test buttons are included. Combat sound limitations are described below.
 - **Flexible layout:** movable tracker, adjustable scale and bar width, a duration bar that fills up or counts down, an optional thin bar under the large icon, optional combat-only visibility, and separate toggles for the seal name and status text.
 - **Saved preferences:** settings and minimap button position persist between sessions. No additional addons are required.
 
@@ -41,9 +43,10 @@ Settings are one scrolling page in setup order, also available in a movable wind
 - **Position & size:** position lock, size, bar width and height, and where the Essential Cooldowns icon attaches to Blizzard's bar.
 - **What to show:** text, duration bar, Echo emblem or border, swing line, and combat-only visibility.
 - **Refresh warning** and **No seal active:** timing, colors, visuals, and sounds for each alert, with Test buttons.
+- **Unsealed Wrath:** the 3 Echoes and unleash sounds.
 - **Style:** the six presets, fonts, outlines, borders, and bar texture.
 
-Only the options that apply to the chosen layout are shown. While settings are open out of combat, the tracker loops a sample seal so you can see each change without casting. Every slider has < and > buttons that move it one step and a box where you can type an exact value. Changes apply immediately outside combat; native layout/appearance changes made during combat apply afterward. Presets change appearance without altering your timing, sound, position, or visibility settings.
+Only the options that apply to the chosen layout are shown. While settings are open out of combat, the tracker loops a sample seal so you can see each change without casting. Every slider has < and > buttons that move it one step and a box where you can type an exact value, and every dropdown has < and > buttons that step through its choices. Changes apply immediately outside combat; native layout/appearance changes made during combat apply afterward. Presets change appearance without altering your timing, sound, position, or visibility settings.
 
 ## Compatibility
 

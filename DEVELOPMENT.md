@@ -66,6 +66,19 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-05: Pally Seal Cooldowns 0.1.29 release
+
+- User chose version 0.1.29 and asked to publish after accepting the seal icon
+  emblems in game. Contents: Unsealed Wrath sounds (with the landed-hit fix),
+  the new sounds, dropdown arrows, and the seal icon emblems (entries below).
+- TOC, `release/changelog-0.1.29.md`, `release/UPLOAD-GUIDE.md`, README, and
+  `release/curseforge-description.md` updated. The CurseForge project
+  description is still pasted by hand.
+- Release archive: `dist/PallySealCooldowns-0.1.29.zip`, built with
+  `git archive` from tag `v0.1.29`.
+- Expect the CurseForge app to replace the client junction with this release
+  when it updates (see the 0.1.28 carry-forward entry); relink after.
+
 ### 2026-12-05: Seal icon Echo emblems
 
 - Base `1f11f2e`. Two more **Echo emblem** choices for the bar layouts:
