@@ -44,6 +44,8 @@ local function BuildSealNames()
 end
 
 local function ApplyPosition()
+    -- Sounds only, so they follow the settings even while the layout waits for combat to end.
+    addon.UpdateEchoSounds(db)
     if nativeDisplay and InCombatLockdown and InCombatLockdown() then
         pendingNativeSettings = true
         return
@@ -361,6 +363,11 @@ frame:SetScript("OnDragStop", function(self)
     db.x, db.y = centerX * scale - parentX, centerY * scale - parentY
     ApplyPosition()
 end)
+
+-- The seal Unsealed Wrath stores an Echo of on each swing.
+function addon.ActiveSealName()
+    return activeAura and activeAura.name
+end
 
 local function UpdateSoundAlerts(state)
     -- The native display can only confirm a missing seal outside combat, so its
@@ -796,9 +803,10 @@ frame:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
         db.missingCombatOnly = db.missingCombatOnly ~= false
         if db.missingSound == nil then db.missingSound = db.sound end
         db.missingSound = db.missingSound == true
-        for key, fallback in pairs({soundChoice = addon.SoundDefaults.refresh,
-            missingSoundChoice = addon.SoundDefaults.missing}) do
-            if not addon.IsValidSoundChoice(db[key]) then db[key] = fallback end
+        db.echoMaxSound = db.echoMaxSound == true
+        db.echoUnleashSound = db.echoUnleashSound == true
+        for alert, key in pairs(addon.SoundChoiceKeys) do
+            if not addon.IsValidSoundChoice(db[key]) then db[key] = addon.SoundDefaults[alert] end
         end
         if db.soundChannel ~= "Master" and db.soundChannel ~= "SFX"
             and db.soundChannel ~= "Dialog" then db.soundChannel = "Master" end

@@ -123,6 +123,10 @@ local order = {
     {"CheckButton", "Play missing-seal sound"},
     {"CheckButton", "Missing sound only in combat"},
     {"Button", "Missing sound: "},
+    {"CheckButton", "Play sound at 3 Echoes"},
+    {"Button", "3 Echoes sound: "},
+    {"CheckButton", "Play sound when Echoes are unleashed"},
+    {"Button", "Unleash sound: "},
     {"Button", "Audio channel: "},
     {"Button", "Default"},
     {"Button", "Font: "},
@@ -181,7 +185,7 @@ for _, widget in ipairs(widgets) do
     counts[widget.kind] = (counts[widget.kind] or 0) + 1
 end
 assert(counts.EditBox == counts.Slider, "Every slider has a value box")
-assert(counts.CheckButton == 18 and counts.Slider == 10, "No controls are lost")
+assert(counts.CheckButton == 20 and counts.Slider == 10, "No controls are lost")
 assert(counts.ScrollFrame == 1, "All settings share one scrolling page")
 
 -- General page.
@@ -403,7 +407,8 @@ local seenKeys, seenLabels, bundled = {}, {}, 0
 for _, choice in ipairs(addon.SoundChoices) do
     assert(not seenKeys[choice.key] and not seenLabels[choice.label], "Duplicate sound " .. choice.key)
     seenKeys[choice.key], seenLabels[choice.label] = true, true
-    assert((choice.file ~= nil) ~= (choice.kit ~= nil), "Sound uses exactly one source: " .. choice.key)
+    local sources = (choice.file and 1 or 0) + (choice.kit and 1 or 0) + (choice.kitID and 1 or 0)
+    assert(sources == 1, "Sound uses exactly one source: " .. choice.key)
     if choice.file then
         local prefix = "Interface\\AddOns\\PallySealCooldowns\\"
         assert(choice.file:sub(1, #prefix) == prefix, "Bundled sound path points at this addon")
@@ -413,7 +418,7 @@ for _, choice in ipairs(addon.SoundChoices) do
         bundled = bundled + 1
     end
 end
-assert(bundled == 12, "Gentle chime, ten generated sounds, and cat meow are bundled")
+assert(bundled == 16, "Gentle chime, fourteen generated sounds, and cat meow are bundled")
 -- Added built-in sounds: bundled cat meow and extra game sounds.
 PlaySoundFile = function(path, channel)
     filePlayed = path
@@ -430,6 +435,15 @@ for choice, kit in pairs({readycheck = 8, alarm = 9}) do
     addon.PlayWarning(db)
     assert(playedKit == kit, "Game sound choice plays its sound kit")
 end
+db.echoUnleashSoundChoice = "orbimpact"
+addon.PlayWarning(db, "echoUnleash")
+assert(playedKit == 97597, "Game sounds listed by ID play that sound kit")
+PlaySound = function(kit) playedKit = kit return kit ~= 97597 end
+playedKit, filePlayed = nil, nil
+addon.PlayWarning(db, "echoUnleash")
+assert(filePlayed:find("RadiantBurst.wav", 1, true),
+    "A game sound that fails to play falls back to that alert's default")
+PlaySound = function(kit) playedKit = kit end
 -- A sound the client cannot play falls back to that alert's own default.
 SOUNDKIT.ALARM_CLOCK_WARNING_3 = nil
 db.soundChoice, db.missingSoundChoice, playedKit, filePlayed = "alarm", "alarm", nil, nil
@@ -768,6 +782,8 @@ for _, kept in ipairs({{"Slider", "Warning time: "}, {"CheckButton", "Play refre
     {"CheckButton", "Refresh sound only in combat"}, {"Button", "Refresh sound: "}, {"Button", "Audio channel: "},
     {"CheckButton", "Play missing-seal sound"},
     {"CheckButton", "Missing sound only in combat"}, {"Button", "Missing sound: "},
+    {"CheckButton", "Play sound at 3 Echoes"}, {"Button", "3 Echoes sound: "},
+    {"CheckButton", "Play sound when Echoes are unleashed"}, {"Button", "Unleash sound: "},
 }) do
     assert(Shown(kept[1], kept[2]), kept[2] .. " stays available for the alerts")
 end
@@ -1008,8 +1024,48 @@ assert(Selected(Menu(soundDrop)).value == "meow")
 Choose(Find("DropdownButton", "Missing sound: "), "chime")
 assert(ddb.missingSoundChoice == "chime" and ddb.soundChoice == "meow")
 assert(#played == 2 and played[2]:find("RefreshChime.wav", 1, true), "Choosing a missing sound previews it")
+Choose(Find("DropdownButton", "3 Echoes sound: "), "bell")
+assert(ddb.echoMaxSoundChoice == "bell" and played[3]:find("BrightBell.wav", 1, true),
+    "Choosing the 3 Echoes sound previews it")
+Choose(Find("DropdownButton", "Unleash sound: "), "glass")
+assert(ddb.echoUnleashSoundChoice == "glass" and ddb.echoMaxSoundChoice == "bell"
+    and played[4]:find("GlassPing.wav", 1, true), "Each Echo sound keeps its own choice")
+table.remove(played); table.remove(played)
 Choose(Find("DropdownButton", "Font: "), "arial")
 assert(ddb.font == "arial" and #played == 2, "Non-sound choices apply silently")
+-- Arrows beside each dropdown step through its list, wrap, and preview.
+local function DropArrows(dropdown)
+    local found = {}
+    for _, widget in ipairs(widgets) do
+        local point = rawget(widget, "point")
+        if widget.kind == "Button" and point and point[2] == dropdown then found[widget.value] = widget end
+    end
+    return found
+end
+local unleashDrop = Find("DropdownButton", "Unleash sound: ")
+local unleashArrows = DropArrows(unleashDrop)
+assert(unleashArrows["<"] and unleashArrows[">"], "Dropdowns have left and right arrows")
+assert(TestBeside(unleashArrows[">"]), "Test sits after the right arrow")
+local unleashIndex
+for index, choice in ipairs(addon.SoundChoices) do
+    if choice.key == ddb.echoUnleashSoundChoice then unleashIndex = index end
+end
+played = {}
+unleashArrows[">"].scripts.OnClick(unleashArrows[">"])
+assert(ddb.echoUnleashSoundChoice == addon.SoundChoices[unleashIndex + 1].key, "Right arrow picks the next sound")
+assert(#played == 1, "Each arrow step previews the sound")
+unleashArrows["<"].scripts.OnClick(unleashArrows["<"])
+unleashArrows["<"].scripts.OnClick(unleashArrows["<"])
+assert(ddb.echoUnleashSoundChoice == addon.SoundChoices[unleashIndex - 1].key, "Left arrow picks the previous sound")
+assert(Selected(Menu(unleashDrop)).value == ddb.echoUnleashSoundChoice, "The dropdown shows the stepped choice")
+local layoutArrows = DropArrows(Find("DropdownButton", "Layout: "))
+local firstLayout = Menu(Find("DropdownButton", "Layout: "))[1].value
+ddb.displayStyle = firstLayout
+layoutArrows["<"].scripts.OnClick(layoutArrows["<"])
+local layouts = Menu(Find("DropdownButton", "Layout: "))
+assert(ddb.displayStyle == layouts[#layouts].value, "Stepping back from the first choice wraps to the last")
+layoutArrows[">"].scripts.OnClick(layoutArrows[">"])
+assert(ddb.displayStyle == firstLayout)
 ddb.soundChoice = "media:Removed"
 ddPanel:Synchronize()
 assert(soundDrop.defaultText == "Removed (unavailable)" and not Selected(Menu(soundDrop)),

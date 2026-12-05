@@ -144,7 +144,58 @@ def urgent_beeps():
     return out
 
 
+def whoosh(out, start, length, cutoff_from, cutoff_to, amp=1.0, seed=11):
+    """Add seeded noise through a one-pole low-pass whose cutoff glides, swelling then fading."""
+    rng = random.Random(seed)
+    first = int(start * RATE)
+    count = min(len(out) - first, int(length * RATE))
+    low = 0.0
+    for i in range(count):
+        t = i / count
+        cutoff = cutoff_from * (cutoff_to / cutoff_from) ** t
+        alpha = 1 - math.exp(-2 * math.pi * cutoff / RATE)
+        low += alpha * (rng.uniform(-1, 1) - low)
+        out[first + i] += amp * math.sin(math.pi * t) ** 1.5 * low
+
+
+# Unleash sounds: three stored Echoes let go at once.
+def radiant_burst():
+    out = buffer(1.4)
+    whoosh(out, 0.0, 0.32, 400, 6000, amp=2.5)
+    for freq in (523.25, 659.25, 783.99, 1046.5):
+        strike(out, 0.28, freq, [(1, 1), (2, 0.3), (3, 0.1)], 0.6, attack=0.003, amp=0.5)
+    return out
+
+
+def hammer_of_light():
+    out = buffer(1.5)
+    sweep(out, 0.0, 150, 55, 0.12, 0.1, amp=1.6)  # the blow
+    strike(out, 0.0, 587.33, [(1, 1), (2.76, 0.6), (5.4, 0.35), (8.93, 0.2)], 0.8, attack=0.002, amp=0.6)
+    return out
+
+
+def triple_strike():
+    out = buffer(1.1)
+    bell = [(1, 1), (2.0, 0.4), (2.76, 0.3), (5.4, 0.12)]
+    for index, freq in enumerate((659.25, 783.99, 1046.5)):
+        strike(out, index * 0.07, freq, bell, 0.45 if index < 2 else 0.7, attack=0.002)
+    return out
+
+
+def echo_release():
+    out = buffer(1.5)
+    tone = [(1, 1), (2, 0.35), (3, 0.12)]
+    for index in range(4):  # the struck note, then its fading echoes
+        strike(out, index * 0.16, 880, tone, 0.25, attack=0.002, amp=0.55 ** index)
+    whoosh(out, 0.0, 0.25, 2000, 300, amp=1.2, seed=5)
+    return out
+
+
 SOUNDS = {
+    "RadiantBurst.wav": radiant_burst,
+    "HammerOfLight.wav": hammer_of_light,
+    "TripleStrike.wav": triple_strike,
+    "EchoRelease.wav": echo_release,
     "BrightBell.wav": bright_bell,
     "DoubleChime.wav": double_chime,
     "RisingArpeggio.wav": rising_arpeggio,

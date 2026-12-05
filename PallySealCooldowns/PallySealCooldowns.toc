@@ -14,6 +14,7 @@ Appearance.lua
 CooldownManager.lua
 Echo.lua
 SwingLine.lua
+EchoSound.lua
 Settings.lua
 NativeDisplay.lua
 Minimap.lua

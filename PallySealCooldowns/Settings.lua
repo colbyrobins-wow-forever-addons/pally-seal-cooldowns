@@ -19,6 +19,11 @@ for _, sound in ipairs({
     {"woodblock", "Wood block", "WoodBlock"},
     {"bubble", "Bubble pop", "BubblePop"},
     {"beeps", "Urgent beeps", "UrgentBeeps"},
+    -- Made for unleashing Echoes, but any alert can use them.
+    {"radiant", "Radiant burst", "RadiantBurst"},
+    {"hammer", "Hammer of light", "HammerOfLight"},
+    {"triple", "Triple strike", "TripleStrike"},
+    {"echo", "Echo release", "EchoRelease"},
 }) do
     table.insert(addon.SoundChoices, {key = sound[1], label = sound[2],
         file = "Interface\\AddOns\\PallySealCooldowns\\Sounds\\" .. sound[3] .. ".wav"})
@@ -27,10 +32,23 @@ table.insert(addon.SoundChoices, {key = "readycheck", label = "Ready check", kit
 table.insert(addon.SoundChoices, {key = "alarm", label = "Alarm clock", kit = "ALARM_CLOCK_WARNING_3"})
 table.insert(addon.SoundChoices, {key = "meow", label = "Cat meow",
     file = "Interface\\AddOns\\PallySealCooldowns\\Sounds\\CatMeow.wav"})
+-- Game sounds by sound kit ID, all present in the Forever client's sound data.
+for _, sound in ipairs({
+    {"orbimpact", "Game: Orb impact", 97597},
+    {"rankup", "Game: Power rank up", 54129},
+    {"warmode", "Game: War Mode on", 118563},
+    {"specswap", "Game: Specialization activate", 207761},
+    {"reforge", "Game: Reforge", 23291},
+}) do
+    table.insert(addon.SoundChoices, {key = sound[1], label = sound[2], kitID = sound[3]})
+end
 addon.SoundChannels = {"Master", "SFX", "Dialog"}
 
 -- Each alert's default, also used when its chosen sound cannot play.
-addon.SoundDefaults = {refresh = "chime", missing = "raid"}
+addon.SoundDefaults = {refresh = "chime", missing = "raid", echoMax = "shimmer", echoUnleash = "radiant"}
+-- The setting that holds each alert's sound choice.
+addon.SoundChoiceKeys = {refresh = "soundChoice", missing = "missingSoundChoice",
+    echoMax = "echoMaxSoundChoice", echoUnleash = "echoUnleashSoundChoice"}
 
 -- Built-in sounds followed by any installed SharedMedia sounds.
 function addon.SoundOptions()
@@ -58,18 +76,19 @@ local function PlayChoice(key, channel)
             if choice.file then
                 return PlaySoundFile ~= nil and PlaySoundFile(choice.file, channel) and true or false
             end
-            local kit = SOUNDKIT[choice.kit]
-            if kit then PlaySound(kit, channel) end
-            return kit ~= nil
+            local kit = choice.kitID or SOUNDKIT[choice.kit]
+            -- A game sound that cannot play reports false, so the fallback plays.
+            return kit ~= nil and PlaySound(kit, channel) ~= false
         end
     end
     return false
 end
 
 function addon.PlayWarning(db, alert)
-    local selected = alert == "missing" and db.missingSoundChoice or db.soundChoice
+    if not addon.SoundChoiceKeys[alert] then alert = "refresh" end
+    local selected = db[addon.SoundChoiceKeys[alert]]
     if PlayChoice(selected, db.soundChannel) then return end
-    local fallback = addon.SoundDefaults[alert == "missing" and "missing" or "refresh"]
+    local fallback = addon.SoundDefaults[alert]
     if selected ~= fallback and PlayChoice(fallback, db.soundChannel) then return end
     PlaySound(SOUNDKIT.RAID_WARNING, db.soundChannel)
 end
@@ -396,9 +415,21 @@ function addon.CreateSettings(db, apply, frameName)
             db[key] = value
             apply()
         end
+        -- The next (1) or previous (-1) choice, wrapping; an unavailable one starts over.
+        local function Step(direction)
+            local choices = Choices()
+            local selected = 0
+            for index, choice in ipairs(choices) do
+                if choice.key == db[key] then
+                    selected = index
+                    break
+                end
+            end
+            Choose(choices[(selected - 1 + direction) % #choices + 1].key)
+        end
         if useDropdowns then
             local dropdown = CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate")
-            dropdown:SetWidth(onTest and 170 or 206)
+            dropdown:SetWidth(onTest and 138 or 184)
             local text = dropdown:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
             text:SetText(label)
             dropdown:SetupMenu(function(_, root)
@@ -411,13 +442,34 @@ function addon.CreateSettings(db, apply, frameName)
                     end, choice.key)
                 end
             end)
-            controls[#controls + 1] = function()
+            local function Refresh()
                 if dropdown.SetDefaultText then dropdown:SetDefaultText(Unavailable()) end
                 dropdown:GenerateMenu()
             end
-            return Row(Tested(dropdown), 35, function(at)
+            controls[#controls + 1] = Refresh
+            -- Arrows step through the list; like a pick, each step previews.
+            local arrows = {}
+            local function Arrow(symbol, direction, point, relative, offset)
+                local arrow = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+                arrow:SetSize(20, 20)
+                arrow:SetPoint(point, dropdown, relative, offset, 0)
+                arrow:SetText(symbol)
+                arrow:SetScript("OnClick", function()
+                    Step(direction)
+                    Refresh()
+                    if onSelect then onSelect() end
+                end)
+                arrows[#arrows + 1] = arrow
+                return arrow
+            end
+            Arrow("<", -1, "RIGHT", "LEFT", -2)
+            local nextArrow = Arrow(">", 1, "LEFT", "RIGHT", 2)
+            local row = Tested(nextArrow)
+            table.insert(row, 1, dropdown)
+            table.insert(row, 1, arrows[1])
+            return Row(row, 35, function(at)
                 dropdown:ClearAllPoints()
-                dropdown:SetPoint("TOPLEFT", 150, at)
+                dropdown:SetPoint("TOPLEFT", 172, at)
                 text:ClearAllPoints()
                 text:SetPoint("LEFT", content, "TOPLEFT", 26, at - 13)
             end)
@@ -433,16 +485,7 @@ function addon.CreateSettings(db, apply, frameName)
             end
         end
         button:SetScript("OnClick", function(_, mouseButton)
-            local choices = Choices()
-            local selected = 0
-            for index, choice in ipairs(choices) do
-                if choice.key == db[key] then
-                    selected = index
-                    break
-                end
-            end
-            local direction = mouseButton == "RightButton" and -1 or 1
-            Choose(choices[(selected - 1 + direction) % #choices + 1].key)
+            Step(mouseButton == "RightButton" and -1 or 1)
             Update()
         end)
         controls[#controls + 1] = Update
@@ -581,7 +624,16 @@ function addon.CreateSettings(db, apply, frameName)
         function() return not addon.NativeDisplayActive end)
     Selector("Missing sound: ", "missingSoundChoice", addon.SoundOptions,
         function() addon.PlayWarning(db, "missing") end, function() addon.PlayWarning(db, "missing") end)
-    -- Both alerts play on one channel, so it follows the last sound choice.
+    -- Unsealed Wrath: counted from melee swings, since Echo auras are secret in combat.
+    Section("Unsealed Wrath")
+    Checkbox("Play sound at 3 Echoes", "echoMaxSound", true, false)
+    Selector("3 Echoes sound: ", "echoMaxSoundChoice", addon.SoundOptions,
+        function() addon.PlayWarning(db, "echoMax") end, function() addon.PlayWarning(db, "echoMax") end)
+    Checkbox("Play sound when Echoes are unleashed", "echoUnleashSound", true, false)
+    Selector("Unleash sound: ", "echoUnleashSoundChoice", addon.SoundOptions,
+        function() addon.PlayWarning(db, "echoUnleash") end, function() addon.PlayWarning(db, "echoUnleash") end)
+    Hint("Counted from your melee swings with the active seal,\nso a missed swing can make a sound early.")
+    -- Every alert plays on one channel, so it follows the last sound choice.
     local channels = {}
     for _, channel in ipairs(addon.SoundChannels) do
         channels[#channels + 1] = {key = channel, label = channel}

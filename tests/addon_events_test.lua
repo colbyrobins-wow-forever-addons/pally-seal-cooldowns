@@ -102,6 +102,7 @@ assert(loadfile("PallySealCooldowns/Appearance.lua"))("PallySealCooldowns", addo
 assert(loadfile("PallySealCooldowns/CooldownManager.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/Echo.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/SwingLine.lua"))("PallySealCooldowns", addon)
+assert(loadfile("PallySealCooldowns/EchoSound.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/Minimap.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/Settings.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/NativeDisplay.lua"))("PallySealCooldowns", addon)
@@ -109,6 +110,9 @@ assert(loadfile("PallySealCooldowns/PallySealCooldowns.lua"))("PallySealCooldown
 scripts.OnEvent(widget, "ADDON_LOADED", "PallySealCooldowns")
 assert(queries > 0)
 assert(PallySealCooldownsDB.soundChoice == "chime")
+assert(PallySealCooldownsDB.echoMaxSound == false and PallySealCooldownsDB.echoUnleashSound == false,
+    "Echo sounds are off by default")
+assert(PallySealCooldownsDB.echoMaxSoundChoice == "shimmer" and PallySealCooldownsDB.echoUnleashSoundChoice == "radiant")
 assert(earlySounds == 0, "Default missing alert is combat-only")
 assert(animationPlays == 0, "No missing-seal animation outside combat")
 scripts.OnEvent(widget, "PLAYER_REGEN_DISABLED")
@@ -398,6 +402,11 @@ assert(repaired.soundChoice == "chime" and repaired.missingSoundChoice == "raid"
     and repaired.soundChannel == "Master", "Invalid audio choices use supported defaults")
 repaired = ReloadWithSettings({soundChoice = "media:", missingSoundChoice = 42})
 assert(repaired.soundChoice == "chime" and repaired.missingSoundChoice == "raid")
+repaired = ReloadWithSettings({echoMaxSound = "yes", echoMaxSoundChoice = "invalid",
+    echoUnleashSound = true, echoUnleashSoundChoice = "bell"})
+assert(repaired.echoMaxSound == false and repaired.echoMaxSoundChoice == "shimmer"
+    and repaired.echoUnleashSound == true and repaired.echoUnleashSoundChoice == "bell",
+    "Echo sound settings are repaired and kept")
 repaired = ReloadWithSettings({soundChoice = "media:None", missingSoundChoice = "media:None"})
 assert(repaired.soundChoice == "chime" and repaired.missingSoundChoice == "raid",
     "Silent SharedMedia None sounds are repaired to defaults")
