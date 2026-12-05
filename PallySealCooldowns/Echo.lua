@@ -1,20 +1,25 @@
 local _, addon = ...
 
 -- Echo of <Seal> buffs from the Retribution talent Twist of Light (1310735).
--- IDs as Blizzard's Cooldown Manager links them, with each seal's color.
+-- IDs as Blizzard's Cooldown Manager links them, with each seal's color and
+-- icon (file IDs from the Forever spell data; each Echo shares its seal's).
 addon.EchoSeals = {
-    {id = 1311701, color = {1, 0.35, 0.2}},   -- Fury
-    {id = 1311703, color = {1, 0.6, 0.1}},    -- Command
-    {id = 1311704, color = {1, 0.9, 0.4}},    -- Righteousness
-    {id = 1311705, color = {0.7, 0.45, 1}},   -- Justice
-    {id = 1328198, color = {1, 1, 0.75}},     -- Light
-    {id = 1328206, color = {0.35, 0.65, 1}},  -- Wisdom
+    {id = 1311701, color = {1, 0.35, 0.2}, icon = 135957},   -- Fury
+    {id = 1311703, color = {1, 0.6, 0.1}, icon = 132347},    -- Command
+    {id = 1311704, color = {1, 0.9, 0.4}, icon = 132325},    -- Righteousness
+    {id = 1311705, color = {0.7, 0.45, 1}, icon = 135971},   -- Justice
+    {id = 1328198, color = {1, 1, 0.75}, icon = 135917},     -- Light
+    {id = 1328206, color = {0.35, 0.65, 1}, icon = 135960},  -- Wisdom
 }
 addon.EchoMaxStacks = 3
 local folder = "Interface\\AddOns\\PallySealCooldowns\\Emblems\\"
 -- The art is 128 x 64 at scale 1, for a 30 px bar.
 local artWidth, artHeight = 128, 64
 local glowAlpha, burstAlpha = 0.7, 0.9
+-- The seal icon emblems: the seal's icon inside each ring. Matches
+-- scripts/make_echo_emblems.py: slot centers and the icon's half-size.
+local iconSlots = {Circles = {round = true}, Squares = {round = false}}
+local slotX, slotInner = {-30, 0, 30}, 9.5
 
 -- The border art: the large icon fills its inner edge; the Essential icon
 -- reaches the end of its outline.
@@ -89,23 +94,42 @@ function addon.StyleEchoBase(base, frame, db, covered)
     base:SetPoint("CENTER", frame, "TOPLEFT", box.x, box.y)
 end
 
-local depths = {Burst = 1, Glow = 2, Lit = 3}
+local depths = {Burst = 1, Glow = 2, Icon = 3, Lit = 4}
 
--- One texture over the whole art, in a frame placed on stage.
+-- One texture over the whole art, in a frame placed on stage; an Icon part
+-- covers only its slot.
 local function CreateArt(parent, stage, level, kind, piece, color)
     local part = {kind = kind, piece = piece, frame = CreateFrame("Frame", nil, parent)}
-    part.frame:SetSize(artWidth, artHeight)
-    part.frame:SetPoint("CENTER", stage, "CENTER")
     part.frame:SetFrameLevel(level + depths[kind])
     part.texture = part.frame:CreateTexture(nil, "ARTWORK")
     part.texture:SetAllPoints(part.frame)
+    if kind == "Icon" then
+        part.frame:SetSize(2 * slotInner, 2 * slotInner)
+        part.frame:SetPoint("CENTER", stage, "CENTER", slotX[piece], 0)
+        -- Trim the icon's own border, as Blizzard's buff icons do.
+        part.texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        part.mask = part.frame:CreateMaskTexture()
+        part.mask:SetTexture(folder .. "IconMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        part.mask:SetAllPoints(part.texture)
+        return part
+    end
+    part.frame:SetSize(artWidth, artHeight)
+    part.frame:SetPoint("CENTER", stage, "CENTER")
     if kind ~= "Lit" then part.texture:SetBlendMode("ADD") end
     part.texture:SetVertexColor(color[1], color[2], color[3], kind == "Glow" and glowAlpha or 1)
     return part
 end
 
 local function DrawArt(part, art)
-    part.texture:SetTexture(folder .. art .. part.kind .. (part.piece or ""))
+    if part.kind ~= "Icon" then
+        part.texture:SetTexture(folder .. art .. part.kind .. (part.piece or ""))
+        return
+    end
+    -- Circles show the icon through the round mask; squares show it whole.
+    local round = iconSlots[art] ~= nil and iconSlots[art].round
+    if round and not part.masked then part.texture:AddMaskTexture(part.mask)
+    elseif part.masked and not round then part.texture:RemoveMaskTexture(part.mask) end
+    part.masked = round
 end
 
 -- Places a frame of ours, the art's size at scale 1, over the bar.
@@ -166,6 +190,7 @@ local function CreateNativeSet(stage, art)
         local part = CreateArt(parent, set.frame, level, kind, piece, color)
         DrawArt(part, art)
         set.parts[#set.parts + 1] = part
+        return part
     end
     local function Slot(container, name, seal, build)
         container:AddAuraSlot(name .. seal.id, "HELPFUL", {
@@ -182,6 +207,7 @@ local function CreateNativeSet(stage, art)
         local function Piece(parent, piece)
             Add(parent, "Glow", piece, seal.color)
             Add(parent, "Lit", piece, seal.color)
+            if iconSlots[art] then Add(parent, "Icon", piece, seal.color).texture:SetTexture(seal.icon) end
         end
         Slot(set.container, "EchoTwo", seal, function(button)
             -- Piece one needs no count: it shows with the Echo itself.
@@ -242,6 +268,7 @@ function addon.CreateLegacyEcho(frame, overlay)
     for piece = 1, addon.EchoMaxStacks do
         Add(echo.stage, "Glow", piece)
         Add(echo.stage, "Lit", piece)
+        Add(echo.stage, "Icon", piece)
     end
     Add(pulser, "Burst")
     return echo
@@ -254,6 +281,7 @@ end
 function addon.LayoutLegacyEcho(echo, db)
     addon.StyleEchoBase(echo.base, echo.frame, db)
     local box = addon.EchoLayout(db)
+    echo.icons = box ~= nil and iconSlots[box.art] ~= nil
     if not box then return end
     PlaceStage(echo.stage, echo.frame, box)
     for _, part in ipairs(echo.parts) do DrawArt(part, box.art) end
@@ -268,12 +296,17 @@ function addon.ShowLegacyEcho(echo, entry, db)
     echo.pulsing = pulsing
     for _, part in ipairs(echo.parts) do
         if part.kind == "Burst" then part.frame:SetShown(pulsing)
+        elseif part.kind == "Icon" then part.frame:SetShown(shown and echo.icons and entry.stacks >= part.piece)
         else part.frame:SetShown(shown and entry.stacks >= part.piece) end
         if shown then
             for _, seal in ipairs(addon.EchoSeals) do
                 if seal.id == entry.id then
-                    part.texture:SetVertexColor(seal.color[1], seal.color[2], seal.color[3],
-                        part.kind == "Glow" and glowAlpha or 1)
+                    if part.kind == "Icon" then
+                        part.texture:SetTexture(seal.icon)
+                    else
+                        part.texture:SetVertexColor(seal.color[1], seal.color[2], seal.color[3],
+                            part.kind == "Glow" and glowAlpha or 1)
+                    end
                 end
             end
         end

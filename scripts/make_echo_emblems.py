@@ -8,13 +8,16 @@ Every visible part is a texture covering the same 128 x 64 design space:
   <Design>Glow1, 2, 3.tga     its halo, outside the dark outline
   <Design>Burst.tga           the whole emblem's wider halo, for the pulse
 Design space is 128 x 64, y down, centered on the bar's center.
+The seal icon emblems (Circles, Squares) are three rings around icon slots;
+the addon draws the seal's icon inside each ring, through IconMask.tga for
+circles. Their slot geometry must match ICON_SLOTS in Echo.lua.
 """
 import math
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from shapely.affinity import scale, translate
-from shapely.geometry import LineString, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 OUT = Path("PallySealCooldowns/Emblems")
@@ -75,6 +78,30 @@ def gems():
         return cut(Polygon([(0, -height), (width, 0), (0, height), (-width, 0)]),
                    [(-width, 0), (width, 0)], [(0, -height), (-inner, 0), (0, height), (inner, 0), (0, -height)])
     return [translate(gem(12, 9, 4), -32), translate(gem(12, 9, 4), 32), gem(17, 14, 6)]
+
+
+# Matches Echo.lua: slot centers, outer and inner (icon) half-sizes.
+SLOT_X, SLOT_OUTER, SLOT_INNER = (-30, 0, 30), 12, 9.5
+
+
+def icon_rings(round_):
+    def ring(x):
+        if round_:
+            return Point(x, 0).buffer(SLOT_OUTER, 64).difference(Point(x, 0).buffer(SLOT_INNER, 64))
+        outer = box(-SLOT_OUTER + 2, -SLOT_OUTER + 2, SLOT_OUTER - 2, SLOT_OUTER - 2).buffer(2)
+        inner = box(-SLOT_INNER, -SLOT_INNER, SLOT_INNER, SLOT_INNER)
+        return translate(outer.difference(inner), x)
+    return [ring(x) for x in SLOT_X]
+
+
+def icon_mask():
+    """A white disc on transparent, the round cut-out for circle icons."""
+    size, over = 64, 8
+    image = Image.new("L", (size * over, size * over), 0)
+    ImageDraw.Draw(image).ellipse((0, 0, size * over - 1, size * over - 1), fill=255)
+    disc = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    disc.putalpha(image.resize((size, size), Image.LANCZOS))
+    disc.save(OUT / "IconMask.tga")
 
 
 def border(inner):
@@ -150,6 +177,9 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     for design, build in (("Crest", crest), ("Wax", wax), ("Gems", gems)):
         write_design(design, build())
+    write_design("Circles", icon_rings(True))
+    write_design("Squares", icon_rings(False))
+    icon_mask()
     # Around the large icon, whose edge is the inner one; and over the edge of
     # the Essential icon, glowing only inward to spare its neighbors.
     write_design("Border", border(25 * 26 / 30))

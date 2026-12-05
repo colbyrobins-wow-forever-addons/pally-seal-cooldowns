@@ -47,6 +47,8 @@ addon.EchoEmblems = {
     {key = "crest", label = "Winged crest", art = "Crest"},
     {key = "wax", label = "Wax seals", art = "Wax"},
     {key = "gems", label = "Three gems", art = "Gems"},
+    {key = "circles", label = "Seal icons (circles)", art = "Circles"},
+    {key = "squares", label = "Seal icons (squares)", art = "Squares"},
 }
 
 -- Small icon layout only: its short bar cannot fit the emblem and seal name.

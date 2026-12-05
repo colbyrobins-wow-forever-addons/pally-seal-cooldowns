@@ -66,6 +66,21 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-05: Seal icon Echo emblems
+
+- Base `1f11f2e`. Two more **Echo emblem** choices for the bar layouts:
+  **Seal icons (circles)** and **Seal icons (squares)**, chosen by the user
+  from a mockup offering both. Three rings (art from
+  `scripts/make_echo_emblems.py`: `Circles*` and `Squares*` TGAs, plus
+  `IconMask.tga`) light in the seal's color like the other emblems, and each
+  lit ring shows the echoed seal's icon: square icons whole, round ones
+  through the mask. Icons are file IDs from the Forever spell data (each Echo
+  shares its seal's icon), set once per seal's native slots, so nothing is
+  read or changed in combat. Regenerating left the existing TGAs identical.
+- Local checks: luacheck and all suites pass.
+- In game: the user reports both emblems work and accepted them; no
+  per-scenario results were given.
+
 ### 2026-12-05: Unsealed Wrath sounds
 
 - Base `09174fa`. New `EchoSound.lua`, settings section **Unsealed Wrath**:

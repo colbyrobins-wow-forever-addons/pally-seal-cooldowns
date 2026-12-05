@@ -365,10 +365,16 @@ end
 assert(echo and Active() == nil and not display.present.echoBase.shown)
 assert(next(echo.sets) == nil, "No native pieces until an emblem is chosen")
 local function Freeze(art, set)
-    -- Per seal: a glow and a lit texture for each piece, and one burst.
-    assert(#set.parts == 42)
+    -- Per seal: a glow and a lit texture for each piece, and one burst; the
+    -- seal icon emblems add the seal's icon to each piece.
+    local icons = art == "Circles" or art == "Squares"
+    assert(#set.parts == (icons and 60 or 42))
     for _, part in ipairs(set.parts) do
-        assert(part.texture.texture:find(art .. part.kind .. (part.piece or ""), 1, true))
+        if part.kind == "Icon" then
+            assert(icons and type(part.texture.texture) == "number", "Icons are the seal's icon file")
+        else
+            assert(part.texture.texture:find(art .. part.kind .. (part.piece or ""), 1, true))
+        end
         assert(part.frame.point[2] == set.frame, "Art never follows its clip")
         part.frame.SetPoint = function() error("Native pieces must not be moved") end
         part.texture.SetTexture = function() error("Native pieces must not be restyled") end
@@ -381,7 +387,8 @@ local function Freeze(art, set)
 end
 local frozen = {}
 db.displayStyle = "swing"
-for _, choice in ipairs({{"gems", "Gems"}, {"crest", "Crest"}, {"wax", "Wax"}, {"crest", "Crest"}}) do
+for _, choice in ipairs({{"gems", "Gems"}, {"crest", "Crest"}, {"wax", "Wax"}, {"circles", "Circles"},
+    {"squares", "Squares"}, {"crest", "Crest"}}) do
     db.echoEmblem = choice[1]
     assert(display:Apply(db))
     local art, set = Active()

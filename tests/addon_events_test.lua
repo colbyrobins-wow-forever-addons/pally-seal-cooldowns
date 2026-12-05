@@ -9,7 +9,7 @@ local smallTexts, smallStrings = {}, {}
 local widget = {}
 setmetatable(widget, {__index = function(_, name)
     if name == "CreateAnimationGroup" or name == "CreateAnimation"
-        or name == "GetStatusBarTexture" then
+        or name == "GetStatusBarTexture" or name == "CreateMaskTexture" then
         return function() return widget end
     end
     if name == "GetFrameLevel" then return function() return 1 end end

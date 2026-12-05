@@ -89,7 +89,7 @@ end
 local echo = addon.CreateLegacyEcho(Region(), Region())
 addon.LayoutLegacyEcho(echo, db)
 assert(echo.base.shown and echo.base.texture:find("CrestBase", 1, true))
-assert(#echo.parts == 7)
+assert(#echo.parts == 10, "A glow, lit piece, and icon per Echo, and the burst")
 local function Shown()
     local shown = {}
     for _, part in ipairs(echo.parts) do
@@ -115,6 +115,28 @@ addon.ShowLegacyEcho(echo, {id = 1328206, stacks = 3}, db)
 assert(Shown() == "Glow1 Lit1 Glow2 Lit2 Glow3 Lit3" and echo.pulse.stops == 1)
 addon.ShowLegacyEcho(echo, nil, db)
 assert(Shown() == "")
+-- The seal icon emblems also show the echoed seal's icon in each lit slot.
+assert(io.open("PallySealCooldowns/Emblems/IconMask.tga", "rb")):close()
+db.echoPulse = true
+for _, choice in ipairs({{"circles", "Circles", true}, {"squares", "Squares", false}, {"circles", "Circles", true}}) do
+    db.echoEmblem = choice[1]
+    addon.LayoutLegacyEcho(echo, db)
+    assert(echo.base.texture:find(choice[2] .. "Base", 1, true))
+    addon.ShowLegacyEcho(echo, {id = 1311703, stacks = 2}, db)
+    assert(Shown() == "Glow1 Lit1 Icon1 Glow2 Lit2 Icon2", "Icons show with their lit pieces")
+    for _, part in ipairs(echo.parts) do
+        if part.kind == "Icon" then
+            assert(part.texture.texture == 132347, "The Command Echo shows Seal of Command's icon")
+            assert(part.masked == choice[3], "Circles mask the icon round; squares do not")
+        end
+    end
+end
+addon.ShowLegacyEcho(echo, {id = 1328206, stacks = 1}, db)
+assert(echo.parts[3].texture.texture == 135960, "Another seal's Echo shows its own icon")
+db.echoEmblem = "wax"
+addon.LayoutLegacyEcho(echo, db)
+addon.ShowLegacyEcho(echo, {id = 1311703, stacks = 3}, db)
+assert(not Shown():find("Icon", 1, true), "Other emblems show no icons")
 
 local aura = {applications = 2}
 assert(addon.FindEcho(function(_, name) return name == "Echo 1311703" and aura or nil end).stacks == 2)
