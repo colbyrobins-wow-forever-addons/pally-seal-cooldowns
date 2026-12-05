@@ -86,6 +86,26 @@ status. Entries from shipped releases are in `docs/development-history.md`.
 - Every dropdown in settings has `<` and `>` arrows that step through its
   list (wrapping) and preview sounds like a pick; dropdowns are 22 px
   narrower to fit them. Untested in game: layout and long names truncating.
+- Fix (user report: the 3 Echoes sound sometimes played early): misses were
+  counted. A swing now counts only with a player `UNIT_AURA` up to 0.75 s
+  after it or 0.25 s before it, since a landed hit stores or refreshes an Echo
+  and a miss changes nothing. An unrelated aura change at the same moment can
+  still count a miss.
+- A first version also read real Echo stacks when readable and used a 0.3 s
+  window; in game the sounds then stopped playing when they should (user
+  report). Likely cause: combat lookups return empty rather than secret, so it
+  saw 0 Echoes; possibly also lag beyond 0.3 s. Stack reads were removed.
+- Debug mode (`/psc debug on`, then `/psc debug dump`) records each counted
+  hit as `echo hit seal=... count=... lag=...` and each uncounted swing as
+  `echo miss`, so the lag and any missed counts can be measured.
+- In game (2026-12-05, after `/reload`): user reports both sounds now play
+  when they should. The saved debug log shows hits counted with 0.00-0.12 s
+  lag, an uncounted swing (no aura change) before the third hit, the 3 Echoes
+  sound on the third Seal of Command hit, and the unleash sound on the first
+  Seal of Righteousness hit.
+- Open: Holy Strike (2495) is an instant strike, not a swing, so it is not
+  counted. In the log, a Holy Strike brought no aura change, suggesting it
+  stores no Echo; unconfirmed. Check it against the native Echo emblem.
 - The loud swoosh itself is not muted. The 3-stack sound is likely Blizzard's
   Spell Alert sound (`UI_POWER_AURA_GENERIC`, file 568016); the unleash swoosh
   is not identified.

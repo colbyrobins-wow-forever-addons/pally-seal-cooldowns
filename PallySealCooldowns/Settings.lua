@@ -632,7 +632,7 @@ function addon.CreateSettings(db, apply, frameName)
     Checkbox("Play sound when Echoes are unleashed", "echoUnleashSound", true, false)
     Selector("Unleash sound: ", "echoUnleashSoundChoice", addon.SoundOptions,
         function() addon.PlayWarning(db, "echoUnleash") end, function() addon.PlayWarning(db, "echoUnleash") end)
-    Hint("Counted from your melee swings with the active seal,\nso a missed swing can make a sound early.")
+    Hint("In combat, Echoes are counted from melee hits with\nyour active seal, so a sound can rarely be off by one.")
     -- Every alert plays on one channel, so it follows the last sound choice.
     local channels = {}
     for _, channel in ipairs(addon.SoundChannels) do
