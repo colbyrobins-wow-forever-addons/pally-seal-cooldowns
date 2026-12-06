@@ -3,7 +3,7 @@
 Development follows [the test-before-version workflow](DEVELOPMENT.md): changes
 are tracked in Git and tested in game before a new release version is assigned.
 
-Version **0.1.29** uses Blizzard-managed aura displays for the main
+Version **0.1.30** uses Blizzard-managed aura displays for the main
 icon and bar when supported by the client. Seal visibility, name, countdown, and
 bar progress update natively, including removal during restricted combat. The
 missing-seal icon/text and combat animation use native layout clipping, without
@@ -168,11 +168,14 @@ talent Twist of Light, your seal builds **Echo of \<Seal\>** stacks. Choose a
 **Winged crest**, **Wax seals**, **Three gems**, **Seal icons (circles)**, or
 **Seal icons (squares)** under **What to show** and one piece lights per stack,
 up to three, in the stored seal's color. The seal icon emblems show the echoed
-seal's icon in each lit slot. **Pulse at
+seal's icon in each lit slot. With them, **Show active seal beside the
+Echoes** (off by default) adds a box on the left holding your current seal's
+icon, square beside the circles and round beside the squares. **Pulse at
 3 Echoes** adds a pulsing halo when it is complete. The emblem is off by
 default, and its unlit pieces show whenever the bar does. On the Small icon
-layout, **Emblem position** puts it in the **Middle of bar**, where it replaces
-the seal name while a seal is active, or **Above bar**, which keeps the name.
+and Swing timer bar layouts, **Emblem position** puts it in the **Middle of
+bar** or **Above bar**. In the middle of the Small icon bar it replaces the
+seal name while a seal is active; above, the name stays.
 On the Large icon and
 Essential Cooldowns icon layouts, **Show Echo border** (off by default) lights a
 border around the icon instead: left half, right half, then the top.

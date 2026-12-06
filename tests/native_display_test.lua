@@ -61,8 +61,13 @@ local function Widget(kind)
         if key == "SetSwipeTexture" then return function(self, texture) self.swipeTexture = texture end end
         if key == "SetSwipeColor" then return function(self, ...) self.swipeColor = {...} end end
         if key == "SetReverse" then return function(self, reverse) self.reverse = reverse end end
-        if key == "SetParent" then return function(self, parent) self.parent = parent end end
+        if key == "SetParent" then return function(self, parent)
+            if rawget(self, "refuseParent") == parent then error("Reparenting disallowed") end
+            self.parent = parent
+        end end
+        if key == "GetParent" then return function(self) return rawget(self, "parent") end end
         if key == "SetSize" then return function(self, w, h) self.width, self.height = w, h end end
+        if key == "SetIcon" then return function(self, icon) self.boundIcon = icon end end
         if key == "Show" then return function(self) self.shown = true end end
         if key == "Hide" then return function(self) self.shown = false end end
         if key == "SetShown" then return function(self, shown) self.shown = shown end end
@@ -400,6 +405,18 @@ for _, choice in ipairs({{"gems", "Gems"}, {"crest", "Crest"}, {"wax", "Wax"}, {
     assert(set.frame.point[2] == root and set.frame.point[4] == 213 and set.frame.point[5] == -15)
     assert(display.present.echoBase.texture:find(art .. "Base", 1, true))
 end
+-- The active seal's box: Blizzard binds its icon; the ring is in the unlit art.
+local sealBox, ring = display.sealBox, display.present.echoBase.sealRing
+assert(slots.SealBox.boundIcon == sealBox.icon and not sealBox.frame.shown and not ring.shown, "Off by default")
+db.echoEmblem, db.echoSealBox = "circles", true
+assert(display:Apply(db) and sealBox.frame.shown and ring.shown and ring.texture:find("SquareBoxBase", 1, true))
+assert(sealBox.frame.point[2] == root and sealBox.frame.point[4] < 213 - 60 and not sealBox.masked,
+    "A square box left of the circles")
+db.echoEmblem = "squares"
+assert(display:Apply(db) and ring.texture:find("CircleBoxBase", 1, true) and sealBox.masked, "A round box by squares")
+db.echoEmblem = "gems"
+assert(display:Apply(db) and not sealBox.frame.shown and not ring.shown, "Only beside the seal icon emblems")
+db.echoSealBox = false
 -- Swing line: ours, never inside a native aura button, which rejects updates in combat.
 local line = display.swingLine
 assert(not line.shown and display.presentClip.clips)
@@ -409,6 +426,13 @@ assert(line.parent == display.stage, "Shows with and without a seal")
 assert(line.point[2] == root and line.point[4] == 5 and line.point[5] == -4, "Just under the top border")
 db.hideWhenMissing = true
 assert(display:Apply(db) and line.parent == display.presentClip, "Hides with the tracker when no seal is active")
+-- The client may refuse parenting into the clip (an in-game error on each
+-- settings change); the line is not moved again, and a refusal is not an error.
+line.refuseParent = display.presentClip
+assert(display:Apply(db) and line.parent == display.presentClip, "An unchanged parent is left alone")
+line.parent = display.stage
+assert(display:Apply(db) and line.parent == display.stage, "A refused move keeps the line where it is")
+line.refuseParent = nil
 db.hideWhenMissing, db.displayStyle = false, "bar"
 assert(display:Apply(db) and not line.shown)
 db.swingLine = false

@@ -18,8 +18,11 @@ local artWidth, artHeight = 128, 64
 local glowAlpha, burstAlpha = 0.7, 0.9
 -- The seal icon emblems: the seal's icon inside each ring. Matches
 -- scripts/make_echo_emblems.py: slot centers and the icon's half-size.
-local iconSlots = {Circles = {round = true}, Squares = {round = false}}
+local iconSlots = {Circles = {round = true, box = "SquareBox"}, Squares = {round = false, box = "CircleBox"}}
 local slotX, slotInner = {-30, 0, 30}, 9.5
+-- The active seal's box beside them, in the other shape; its ring art is
+-- centered in the same design space. Its outer edge, with outline, is 13.3.
+local boxX, boxOuter = -62, 13.3
 
 -- The border art: the large icon fills its inner edge; the Essential icon
 -- reaches the end of its outline.
@@ -57,8 +60,11 @@ function addon.EchoLayout(db)
     end
     -- Keep room for the label and countdown.
     scale = math.max(0.2, math.min(scale, 1.6, barWidth * 0.55 / artWidth))
-    -- The tallest art reaches 16 above and below its center; the bar's top is at -5.
-    if db.displayStyle == "bar" and db.echoPosition == "above" then y = -3 + 16 * scale end
+    -- The tallest art reaches 16 above and below its center. The small bar's top
+    -- is at -5; the swing bar's border reaches the frame's top.
+    if db.echoPosition == "above" then
+        y = db.displayStyle == "bar" and -3 + 16 * scale or 2 + 16 * scale
+    end
     return {art = art, x = x, y = y, scale = scale, width = artWidth * scale, height = artHeight * scale}
 end
 
@@ -67,10 +73,28 @@ function addon.IconBarOffset(db)
     return db.displayStyle == "icon" and db.echoBorder and -5 or -2
 end
 
+-- Whether the emblem is one of the seal icon emblems, which can show the box.
+function addon.SealBoxAvailable(db)
+    local box = addon.EchoLayout(db)
+    return box ~= nil and iconSlots[box.art] ~= nil
+end
+
+-- The active seal's box beside a seal icon emblem, or nil: the ring art, its
+-- center from the tracker's TOPLEFT, its scale, and whether the icon is round.
+function addon.SealBoxLayout(db)
+    local box = db.echoSealBox == true and addon.EchoLayout(db)
+    local slots = box and iconSlots[box.art]
+    if not slots then return nil end
+    return {art = slots.box, x = box.x + boxX * box.scale, y = box.y, scale = box.scale,
+        round = not slots.round, left = box.x + (boxX - boxOuter) * box.scale}
+end
+
 -- In the middle of the short bar the emblem takes the place of the seal name.
 function addon.EchoReplacesName(db)
     return db.displayStyle == "bar" and db.echoPosition ~= "above" and addon.EchoLayout(db) ~= nil
 end
+
+local depths = {Burst = 1, Glow = 2, Icon = 3, Lit = 4}
 
 -- The unlit emblem, above the swing line and below the lit pieces.
 local baseLevel = 14
@@ -80,13 +104,24 @@ function addon.CreateEchoBase(parent)
     holder:SetFrameLevel(parent:GetFrameLevel() + baseLevel)
     local base = holder:CreateTexture(nil, "ARTWORK")
     base:Hide()
+    -- The active seal's empty box, beside a seal icon emblem.
+    base.sealRing = holder:CreateTexture(nil, "ARTWORK")
+    base.sealRing:Hide()
     return base
 end
 
 -- covered: text in the emblem's place, such as the missing-seal text, shows instead.
 function addon.StyleEchoBase(base, frame, db, covered)
     local box = not (covered and addon.EchoReplacesName(db)) and addon.EchoLayout(db) or nil
+    local sealBox = box and addon.SealBoxLayout(db)
     base:SetShown(box ~= nil)
+    base.sealRing:SetShown(sealBox ~= nil)
+    if sealBox then
+        base.sealRing:SetTexture(folder .. sealBox.art .. "Base")
+        base.sealRing:SetSize(artWidth * sealBox.scale, artHeight * sealBox.scale)
+        base.sealRing:ClearAllPoints()
+        base.sealRing:SetPoint("CENTER", frame, "TOPLEFT", sealBox.x, sealBox.y)
+    end
     if not box then return end
     base:SetTexture(folder .. box.art .. "Base")
     base:SetSize(box.width, box.height)
@@ -94,7 +129,35 @@ function addon.StyleEchoBase(base, frame, db, covered)
     base:SetPoint("CENTER", frame, "TOPLEFT", box.x, box.y)
 end
 
-local depths = {Burst = 1, Glow = 2, Icon = 3, Lit = 4}
+-- The active seal's icon inside its box: a frame of ours with a mask for the
+-- round box, drawn over the ring, which is baseLevel above parent's own level.
+function addon.CreateSealBoxIcon(parent)
+    local view = {frame = CreateFrame("Frame", nil, parent)}
+    view.frame:SetFrameLevel(parent:GetFrameLevel() + baseLevel + depths.Icon)
+    view.icon = view.frame:CreateTexture(nil, "ARTWORK")
+    view.icon:SetAllPoints(view.frame)
+    view.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    view.mask = view.frame:CreateMaskTexture()
+    view.mask:SetTexture(folder .. "IconMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    view.mask:SetAllPoints(view.icon)
+    view.frame:Hide()
+    return view
+end
+
+-- Places the icon over the ring; returns whether it should show.
+function addon.StyleSealBoxIcon(view, frame, db)
+    local layout = addon.SealBoxLayout(db)
+    if layout then
+        view.frame:SetSize(2 * slotInner * layout.scale, 2 * slotInner * layout.scale)
+        view.frame:ClearAllPoints()
+        view.frame:SetPoint("CENTER", frame, "TOPLEFT", layout.x, layout.y)
+        if layout.round and not view.masked then view.icon:AddMaskTexture(view.mask)
+        elseif view.masked and not layout.round then view.icon:RemoveMaskTexture(view.mask) end
+        view.masked = layout.round
+    end
+    return layout ~= nil
+end
+
 
 -- One texture over the whole art, in a frame placed on stage; an Icon part
 -- covers only its slot.
@@ -256,6 +319,7 @@ end
 -- The fallback tracker and the settings sample: the same art, filled by Lua.
 function addon.CreateLegacyEcho(frame, overlay)
     local echo = {frame = frame, base = addon.CreateEchoBase(overlay), parts = {}}
+    echo.sealBox = addon.CreateSealBoxIcon(overlay)
     echo.stage = CreateFrame("Frame", nil, overlay)
     echo.stage:SetSize(artWidth, artHeight)
     local pulser
@@ -275,11 +339,22 @@ function addon.CreateLegacyEcho(frame, overlay)
 end
 
 function addon.CoverLegacyEcho(echo, db, covered)
-    echo.base:SetShown(addon.EchoLayout(db) ~= nil and not (covered and addon.EchoReplacesName(db)))
+    local shown = addon.EchoLayout(db) ~= nil and not (covered and addon.EchoReplacesName(db))
+    echo.base:SetShown(shown)
+    echo.boxShown = shown and addon.SealBoxLayout(db) ~= nil
+    echo.base.sealRing:SetShown(echo.boxShown)
+end
+
+-- The active seal's icon in its box; sealIcon is nil without a seal.
+function addon.ShowLegacySealBox(echo, sealIcon)
+    local shown = echo.boxShown == true and echo.boxLaidOut == true and sealIcon ~= nil
+    if shown then echo.sealBox.icon:SetTexture(sealIcon) end
+    echo.sealBox.frame:SetShown(shown)
 end
 
 function addon.LayoutLegacyEcho(echo, db)
     addon.StyleEchoBase(echo.base, echo.frame, db)
+    echo.boxLaidOut = addon.StyleSealBoxIcon(echo.sealBox, echo.frame, db)
     local box = addon.EchoLayout(db)
     echo.icons = box ~= nil and iconSlots[box.art] ~= nil
     if not box then return end
@@ -321,7 +396,8 @@ function addon.FindEcho(query)
             local ok, aura = pcall(query, "player", name, "HELPFUL")
             if ok and addon.IsReadable(aura) and type(aura) == "table" then
                 local stacks = addon.IsFiniteNumber(aura.applications) and aura.applications or 1
-                return {id = seal.id, stacks = math.max(1, math.min(addon.EchoMaxStacks, stacks))}
+                return {id = seal.id, icon = seal.icon, stacks = math.max(1, math.min(addon.EchoMaxStacks, stacks)),
+                    expires = addon.IsFiniteNumber(aura.expirationTime) and aura.expirationTime or nil}
             end
         end
     end

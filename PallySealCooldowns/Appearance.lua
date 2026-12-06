@@ -51,7 +51,7 @@ addon.EchoEmblems = {
     {key = "squares", label = "Seal icons (squares)", art = "Squares"},
 }
 
--- Small icon layout only: its short bar cannot fit the emblem and seal name.
+-- The bar layouts: in the middle of the bar, or above it to keep its text clear.
 addon.EchoPositions = {
     {key = "middle", label = "Middle of bar"},
     {key = "above", label = "Above bar"},
@@ -245,6 +245,7 @@ function addon.NormalizeDisplayOptions(db)
     db.swingSealName = db.swingSealName == true
     db.swingLine = db.swingLine == true
     db.echoBorder = db.echoBorder == true
+    db.echoSealBox = db.echoSealBox == true
     db.echoPulse = db.echoPulse ~= false
     local width = addon.IsFiniteNumber(db.swingWidth) and db.swingWidth or addon.SwingDefaultWidth
     db.swingWidth = math.floor(math.max(213, math.min(852, width)) + 0.5)
@@ -323,8 +324,11 @@ end
 -- Room for the swing bar's label, clear of the timer or an emblem.
 function addon.SwingLabelWidth(db)
     local width = addon.SwingSize(db)
-    local box = addon.EchoLayout(db)
-    return box and math.max(40, box.x - box.width / 2 - addon.SwingInsetX - 12) or width - 65
+    local box = db.echoPosition ~= "above" and addon.EchoLayout(db)
+    if not box then return width - 65 end
+    local sealBox = addon.SealBoxLayout(db)
+    local left = math.min(box.x - box.width / 2, sealBox and sealBox.left or math.huge)
+    return math.max(40, left - addon.SwingInsetX - 12)
 end
 
 function addon.SwingSize(db)

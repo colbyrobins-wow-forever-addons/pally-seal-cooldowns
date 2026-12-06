@@ -459,6 +459,19 @@ snapDB.displayStyle = "icon"
 scripts.OnEvent(widget, "EDIT_MODE_LAYOUTS_UPDATED")
 scripts.OnDragStart(trackerFrame)
 assert(trackerFrame.moving, "Leaving Essential makes the tracker draggable")
+-- A scaled tracker stays where it is dropped: the saved offset is in UIParent
+-- units and SetPoint takes the frame's own scaled units.
+snapDB.scale = 2
+trackerFrame.GetScale = function() return 2 end
+trackerFrame.GetCenter = function() return 300, 150 end
+local parentCenter = rawget(widget, "GetCenter")
+widget.GetCenter = function() return 500, 400 end
+scripts.OnDragStop(trackerFrame)
+widget.GetCenter = parentCenter
+assert(snapDB.x == 100 and snapDB.y == -100, "Drop saves the offset in UIParent units")
+assert(trackerFrame.point[4] == 50 and trackerFrame.point[5] == -50,
+    "Scaled tracker is placed back exactly where it was dropped")
+snapDB.scale = 1
 EssentialCooldownViewer = nil
 DEFAULT_CHAT_FRAME = widget
 

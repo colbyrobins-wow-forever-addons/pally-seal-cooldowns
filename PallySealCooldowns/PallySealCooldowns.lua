@@ -53,7 +53,9 @@ local function ApplyPosition()
     frame:ClearAllPoints()
     frame:SetScale(db.scale)
     snapped = addon.SnapToCooldownViewer(frame, db)
-    if not snapped then frame:SetPoint("CENTER", UIParent, "CENTER", db.x, db.y) end
+    -- db.x and db.y are in UIParent units; SetPoint offsets are in the frame's
+    -- own scaled units, so divide by the scale or the frame lands off its drop.
+    if not snapped then frame:SetPoint("CENTER", UIParent, "CENTER", db.x / db.scale, db.y / db.scale) end
     -- Blizzard's viewer may load after this addon; only report once the world is up.
     -- Only the Essential Cooldowns icon snaps, so only it can miss the bar.
     if db.displayStyle == "essential" and not snapped and worldEntered and not snapWarned then
@@ -513,6 +515,7 @@ local function Render()
         and (state == "restricted" or state == "missing" and db.showMissingText)
     addon.CoverLegacyEcho(legacyEcho, db, covered)
     addon.ShowLegacyEcho(legacyEcho, not covered and echo or nil, db)
+    addon.ShowLegacySealBox(legacyEcho, aura and state ~= "missing" and aura.icon or nil)
     if previewing then
         -- Restart the swipe only when a new sample cycle begins.
         local start = aura and (state == "active" or state == "refresh") and aura.expirationTime - aura.duration

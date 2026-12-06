@@ -185,7 +185,7 @@ for _, widget in ipairs(widgets) do
     counts[widget.kind] = (counts[widget.kind] or 0) + 1
 end
 assert(counts.EditBox == counts.Slider, "Every slider has a value box")
-assert(counts.CheckButton == 20 and counts.Slider == 10, "No controls are lost")
+assert(counts.CheckButton == 21 and counts.Slider == 10, "No controls are lost")
 assert(counts.ScrollFrame == 1, "All settings share one scrolling page")
 
 -- General page.
@@ -589,7 +589,8 @@ assert(Shown("Button", "Emblem position: "), "The small icon bar chooses where i
 db.displayStyle = "swing"
 panel:Synchronize()
 assert(Shown("CheckButton", "Show active seal"))
-assert(not Shown("Button", "Emblem position: ") and Shown("CheckButton", "Show main-hand swing line"))
+assert(Shown("Button", "Emblem position: ") and Shown("CheckButton", "Show main-hand swing line"),
+    "The swing timer bar chooses where its emblem goes too")
 db.displayStyle = "bar"
 panel:Synchronize()
 assert(Shown("CheckButton", "Pulse at 3"), "The pulse option appears with an emblem")

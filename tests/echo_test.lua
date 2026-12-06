@@ -44,7 +44,12 @@ db.echoPosition = "above"
 box = addon.EchoLayout(db)
 assert(box.x == 126 and box.y - 16 * box.scale == -3 and not addon.EchoReplacesName(db))
 db.displayStyle = "swing"
-assert(addon.EchoLayout(db).y == -30 and not addon.EchoReplacesName(db), "Small icon layout only")
+box = addon.EchoLayout(db)
+assert(box.y - 16 * box.scale == 2 and not addon.EchoReplacesName(db), "Above the swing timer bar")
+assert(addon.SwingLabelWidth(db) == addon.SwingSize(db) - 65, "The label has the whole bar")
+db.echoPosition = "middle"
+assert(addon.EchoLayout(db).y == -30 and not addon.EchoReplacesName(db), "Swing bar keeps its label")
+assert(addon.SwingLabelWidth(db) < addon.SwingSize(db) - 65)
 db.displayStyle, db.echoPosition = "bar", "middle"
 for _, choice in ipairs(addon.EchoEmblems) do
     if choice.art then
@@ -137,6 +142,38 @@ db.echoEmblem = "wax"
 addon.LayoutLegacyEcho(echo, db)
 addon.ShowLegacyEcho(echo, {id = 1311703, stacks = 3}, db)
 assert(not Shown():find("Icon", 1, true), "Other emblems show no icons")
+-- The active seal's box beside the seal icon emblems, in the other shape.
+local labelWidth = addon.SwingLabelWidth(db)
+assert(not addon.SealBoxAvailable(db) and addon.SealBoxLayout(db) == nil)
+db.echoEmblem = "circles"
+assert(addon.SealBoxAvailable(db) and addon.SealBoxLayout(db) == nil, "Off by default")
+db.echoSealBox = true
+box = addon.EchoLayout(db)
+local sealBox = addon.SealBoxLayout(db)
+assert(sealBox.art == "SquareBox" and not sealBox.round and sealBox.x == box.x - 62 * box.scale and sealBox.y == box.y)
+assert(io.open("PallySealCooldowns/Emblems/SquareBoxBase.tga", "rb")):close()
+assert(io.open("PallySealCooldowns/Emblems/CircleBoxBase.tga", "rb")):close()
+assert(db.echoPosition == "middle" and addon.SwingLabelWidth(db) < labelWidth, "The label stays clear of the box")
+addon.LayoutLegacyEcho(echo, db)
+addon.CoverLegacyEcho(echo, db, false)
+assert(echo.base.sealRing.shown and echo.base.sealRing.texture:find("SquareBoxBase", 1, true))
+addon.ShowLegacySealBox(echo, 135957)
+assert(echo.sealBox.frame.shown and echo.sealBox.icon.texture == 135957 and not echo.sealBox.masked)
+addon.ShowLegacySealBox(echo, nil)
+assert(not echo.sealBox.frame.shown, "Empty without a seal")
+db.echoEmblem = "squares"
+assert(addon.SealBoxLayout(db).art == "CircleBox" and addon.SealBoxLayout(db).round)
+addon.LayoutLegacyEcho(echo, db)
+assert(echo.sealBox.masked, "The round box masks the icon")
+addon.CoverLegacyEcho(echo, db, true)
+addon.ShowLegacySealBox(echo, 135957)
+assert(echo.sealBox.frame.shown, "Only the small bar's middle emblem is covered")
+db.echoEmblem = "wax"
+addon.LayoutLegacyEcho(echo, db)
+addon.CoverLegacyEcho(echo, db, false)
+addon.ShowLegacySealBox(echo, 135957)
+assert(not echo.base.sealRing.shown and not echo.sealBox.frame.shown, "Other emblems have no box")
+db.echoSealBox = false
 
 local aura = {applications = 2}
 assert(addon.FindEcho(function(_, name) return name == "Echo 1311703" and aura or nil end).stacks == 2)

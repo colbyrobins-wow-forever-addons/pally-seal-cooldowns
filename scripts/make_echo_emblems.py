@@ -11,6 +11,9 @@ Design space is 128 x 64, y down, centered on the bar's center.
 The seal icon emblems (Circles, Squares) are three rings around icon slots;
 the addon draws the seal's icon inside each ring, through IconMask.tga for
 circles. Their slot geometry must match ICON_SLOTS in Echo.lua.
+SquareBoxBase.tga and CircleBoxBase.tga are one unlit ring each, centered, for
+the active seal's box beside the seal icon emblems (the other shape: squares
+beside Circles, a circle beside Squares). Echo.lua places them.
 """
 import math
 from pathlib import Path
@@ -84,14 +87,14 @@ def gems():
 SLOT_X, SLOT_OUTER, SLOT_INNER = (-30, 0, 30), 12, 9.5
 
 
-def icon_rings(round_):
+def icon_rings(round_, slots=SLOT_X):
     def ring(x):
         if round_:
             return Point(x, 0).buffer(SLOT_OUTER, 64).difference(Point(x, 0).buffer(SLOT_INNER, 64))
         outer = box(-SLOT_OUTER + 2, -SLOT_OUTER + 2, SLOT_OUTER - 2, SLOT_OUTER - 2).buffer(2)
         inner = box(-SLOT_INNER, -SLOT_INNER, SLOT_INNER, SLOT_INNER)
         return translate(outer.difference(inner), x)
-    return [ring(x) for x in SLOT_X]
+    return [ring(x) for x in slots]
 
 
 def icon_mask():
@@ -149,7 +152,8 @@ def tinted(shape, rgb, size, blur=0):
     return image
 
 
-def write_design(name, pieces, within=None):
+def write_base(name, pieces):
+    """The unlit art; returns the outline, which halos keep clear of."""
     solids = [solid(piece) for piece in pieces]
     outline = unary_union([part.buffer(OUTLINE) for part in solids])
     rim = unary_union([part.buffer(0.2).difference(part.buffer(-0.8)) for part in solids])
@@ -157,6 +161,11 @@ def write_design(name, pieces, within=None):
     base.alpha_composite(tinted(unary_union(pieces), (48, 37, 26), 256))
     base.alpha_composite(tinted(rim, (154, 122, 76), 256))
     base.save(OUT / f"{name}Base.tga")
+    return solids, outline
+
+
+def write_design(name, pieces, within=None):
+    solids, outline = write_base(name, pieces)
     inside = mask(outline, 128)
 
     def halo(shape, spread, blur):
@@ -179,6 +188,8 @@ if __name__ == "__main__":
         write_design(design, build())
     write_design("Circles", icon_rings(True))
     write_design("Squares", icon_rings(False))
+    write_base("SquareBox", icon_rings(False, (0,)))
+    write_base("CircleBox", icon_rings(True, (0,)))
     icon_mask()
     # Around the large icon, whose edge is the inner one; and over the edge of
     # the Essential icon, glowing only inward to spare its neighbors.

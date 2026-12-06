@@ -109,6 +109,96 @@ seal = "Seal of Command"
 now = now + 2
 Fire("PLAYER_SWING", 2, 0)
 assert(#played == 5, "An early aura change counts no swing")
+-- Out of combat the real Echo aura is read and corrects the count.
+local inCombat, realEcho, sealIcon = false, nil, 132347
+UnitAffectingCombat = function() return inCombat end
+C_Spell = {GetSpellName = function(id) return "Spell " .. id end}
+C_UnitAuras = {GetAuraDataBySpellName = function(_, name)
+    if inCombat then return nil end
+    if name == seal then return sealIcon and {icon = sealIcon} end
+    if realEcho and name == "Spell " .. realEcho.id then
+        return {applications = realEcho.stacks, expirationTime = now + 10}
+    end
+end}
+Fire("PLAYER_DEAD")
+realEcho = {id = 1311703, stacks = 2}
+Fire("UNIT_AURA", "player")
+realEcho.stacks = 3
+Swing(0)
+assert(played[6] == "echoMax" and #played == 6, "The count follows the real stacks read out of combat")
+Fire("PLAYER_DEAD")
+realEcho.stacks = 2
+inCombat = true
+Fire("UNIT_AURA", "player")
+Swing(0); Swing(0)
+assert(#played == 6, "Nothing is read in combat")
+Fire("PLAYER_DEAD")
+inCombat, sealIcon = false, false
+Fire("UNIT_AURA", "player")
+inCombat, sealIcon = true, 132347
+Swing(0); Swing(0)
+assert(#played == 6, "Nothing is read while the seal itself cannot be read")
+inCombat = false
+realEcho = {id = 1311701, stacks = 2}
+Fire("PLAYER_REGEN_ENABLED")
+inCombat = true
+Swing(0)
+assert(played[7] == "echoUnleash", "Another seal's Echoes, read after combat, are unleashed by the next hit")
+inCombat = false
+realEcho = nil
+Fire("PLAYER_REGEN_ENABLED")
+inCombat = true
+Swing(0); Swing(0)
+assert(#played == 7, "Echoes that are gone after combat clear the count")
+inCombat = false
+UnitAffectingCombat, C_Spell, C_UnitAuras = nil, nil, nil
+-- The aura change's kind: its lists are secret in combat but present or not.
+local stored, updated, removed = {addedAuras = secret}, {updatedAuraInstanceIDs = secret},
+    {removedAuraInstanceIDs = secret}
+assert(addon.EchoAuraKind(stored) == "store" and addon.EchoAuraKind(updated) == "store")
+assert(addon.EchoAuraKind({addedAuras = secret, removedAuraInstanceIDs = secret}) == "store")
+assert(addon.EchoAuraKind(removed) == "remove" and addon.EchoAuraKind({removedAuraInstanceIDs = {1}}) == "remove")
+assert(addon.EchoAuraKind({addedAuras = {}, removedAuraInstanceIDs = {1}}) == "remove", "Empty lists add nothing")
+assert(addon.EchoAuraKind(secret) == nil and addon.EchoAuraKind(nil) == nil and addon.EchoAuraKind({}) == nil)
+assert(addon.EchoAuraKind({isFullUpdate = true, removedAuraInstanceIDs = {1}}) == nil)
+local function Hit(info, lag)
+    now = now + 3
+    Fire("PLAYER_SWING", 2, 0)
+    if info then
+        now = now + (lag or 0)
+        Fire("UNIT_AURA", "player", info)
+    end
+end
+-- From an in-game capture: three Righteousness Echoes, then Seal of Command.
+-- The first Command hit only removed them, so Command's third Echo came a hit later.
+Fire("PLAYER_DEAD")
+seal = "Seal of Righteousness"
+Hit(stored); Hit(updated); Hit(updated)
+assert(played[8] == "echoMax" and #played == 8)
+seal = "Seal of Command"
+Hit(removed)
+assert(played[9] == "echoUnleash" and #played == 9, "A removal with another seal is the unleash")
+Hit(stored); Hit(nil); Hit(updated)
+assert(#played == 9, "The unleashing removal stores no Echo")
+Hit(updated)
+assert(played[10] == "echoMax" and #played == 10, "The third stored Echo plays")
+-- A removal with the same seal stores nothing; a store that follows still counts.
+Fire("PLAYER_DEAD")
+Hit(stored); Hit(removed); Hit(updated)
+assert(#played == 10, "A removal alone is not a stored Echo")
+now = now + 3
+Fire("PLAYER_SWING", 2, 0)
+Fire("UNIT_AURA", "player", removed)
+now = now + 0.1
+Fire("UNIT_AURA", "player", updated)
+assert(played[11] == "echoMax" and #played == 11, "A store just after a removal counts the swing")
+-- The removal may also come just before the swing.
+seal = "Seal of Righteousness"
+now = now + 3
+Fire("UNIT_AURA", "player", removed)
+now = now + 0.05
+Fire("PLAYER_SWING", 2, 0)
+assert(played[12] == "echoUnleash" and #played == 12, "An early removal with another seal unleashes")
 db.echoMaxSound, db.echoUnleashSound = false, false
 addon.UpdateEchoSounds(db)
 assert(not driver.events.PLAYER_SWING and not driver.events.UNIT_AURA, "Turning both off stops listening")

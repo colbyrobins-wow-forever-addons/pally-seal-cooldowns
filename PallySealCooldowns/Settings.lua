@@ -591,9 +591,11 @@ function addon.CreateSettings(db, apply, frameName)
     When(Checkbox("Show main-hand swing line", "swingLine", true, false), IsSwing)
     -- Twist of Light's Echo stacks, drawn in the middle of the bar.
     When(Selector("Echo emblem: ", "echoEmblem", addon.EchoEmblems), BarLayout)
+    When(Checkbox("Show active seal beside the Echoes", "echoSealBox", true, false),
+        function() return addon.SealBoxAvailable(db) end)
     When(Checkbox("Show Echo border", "echoBorder", true, false), IconLayout)
     When(Selector("Emblem position: ", "echoPosition", addon.EchoPositions),
-        function() return Style() == "bar" and addon.EchoLayout(db) ~= nil end)
+        function() return (Style() == "bar" or Style() == "swing") and addon.EchoLayout(db) ~= nil end)
     When(Hint("Middle of bar hides the seal name while a seal is active."),
         function() return addon.EchoReplacesName(db) end)
     When(Checkbox("Pulse at 3 Echoes", "echoPulse", true, false),

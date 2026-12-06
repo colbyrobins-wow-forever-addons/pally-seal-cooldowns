@@ -294,6 +294,18 @@ function addon.CreateNativeDisplay(root, db, message)
                 button:SetPoint("TOPLEFT", root, "TOPLEFT")
             end,
         })
+        -- The active seal's icon in its box beside a seal icon emblem; Blizzard
+        -- binds the icon, so it stays right in combat.
+        native.container:AddAuraSlot("SealBox", "HELPFUL", {
+            candidateFilters = addon.NativeSealFilters(),
+            initializeFrame = function(button)
+                button:EnableMouse(false)
+                button:SetAllPoints(root)
+                native.sealBox = addon.CreateSealBoxIcon(button)
+                button:SetIcon(native.sealBox.icon)
+                native:StyleSealBox()
+            end,
+        })
         native.container:AddAuraSlot("Warning", "HELPFUL", {
             candidateFilters = addon.NativeSealFilters(),
             initializeFrame = function(button)
@@ -367,8 +379,15 @@ function addon.CreateNativeDisplay(root, db, message)
 end
 
 -- Define Apply on the native object before initialization invokes it.
+-- Our frame inside Blizzard's button, so only its own geometry is set.
+function methods:StyleSealBox()
+    if not self.sealBox or not self.db then return end
+    self.sealBox.frame:SetShown(addon.StyleSealBoxIcon(self.sealBox, self.root, self.db))
+end
+
 function methods:Apply(db)
     if InCombatLockdown and InCombatLockdown() then return false end
+    self.db = db
     self.container:SetEnabled(false)
     self.presence:SetEnabled(false)
     local iconSize = IconSize(db)
@@ -409,7 +428,13 @@ function methods:Apply(db)
     -- Hiding the missing clip's contents leaves nothing on screen without a
     -- seal; the native presence gate still decides when they would appear.
     self.missing.frame:SetAlpha(db.hideWhenMissing and 0 or 1)
-    self.swingLine:SetParent(db.hideWhenMissing and self.presentClip or self.stage)
+    -- The clip disables untrusted layout scripts, and the client may refuse to
+    -- parent the line into it again ("would inherit forbidden aspects"), so it
+    -- moves only on a change, and a refusal leaves it where it was.
+    local lineParent = db.hideWhenMissing and self.presentClip or self.stage
+    if self.swingLine:GetParent() ~= lineParent then
+        pcall(self.swingLine.SetParent, self.swingLine, lineParent)
+    end
     self.swingLine:SetFrameLevel(self.stage:GetFrameLevel() + 10)
     addon.StyleSwingLine(self.swingLine, self.root, db)
     -- The glow surrounds the whole swing bar, which has no visible icon.
@@ -427,6 +452,7 @@ function methods:Apply(db)
     self.container:SetEnabled(true)
     self.presence:SetEnabled(true)
     if self.echo then addon.ApplyNativeEcho(self.echo, db) end
+    self:StyleSealBox()
     return true
 end
 
