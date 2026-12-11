@@ -66,6 +66,20 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-10: 0.1.31 release preparation
+
+- User asked to make a new release and chose 0.1.31, following the 0.1.x
+  pattern. Recorded as release authorization, not in-game acceptance: the
+  checks marked pending in the entries below (custom path chat messages, the
+  other 15 loud sounds, the Echo emblem with the seal icon on, switching to
+  swing with fonts remembered) were not reported.
+- Scope since `v0.1.30`: every entry below down to "Swing bar fonts no longer
+  change between redraws" (commits `efe5a1a` through `8326f82`).
+- Updated the TOC, README version, `release/changelog-0.1.31.md`,
+  `release/curseforge-description.md`, and `release/UPLOAD-GUIDE.md`. Runtime
+  files match `8326f82`; only release metadata and documentation changed.
+- Not pushed or published. Publishing is pushing the `v0.1.31` tag.
+
 ### 2026-12-10: Custom sound files
 
 - Requested: load your own `.wav`; .wav files dropped into `Sounds/` were not
