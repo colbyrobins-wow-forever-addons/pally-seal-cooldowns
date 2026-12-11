@@ -66,6 +66,58 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-10: Swing bar seal icon and per-seal bar colors
+
+- Requested: the seal's icon on the swing timer bar, and a bar color for each
+  seal. Both are swing-layout options, off by default.
+- **Show seal icon** (What to show): Blizzard's bound seal icon, which the
+  swing layout already had but kept invisible, shows at the bar's left inside
+  the frame, trimmed like the seal box icon. The fill, label room, text shadow,
+  and swing line start after it. **Placeholder icon** is offered again for it.
+- **Color the bar by seal** (Style), then one color per seal; defaults are
+  each seal's Echo color. The seal's name is secret in combat, so a separate
+  aura container with one slot per seal (filtered to that seal's ranks, like
+  the Echo emblems) binds a fill of its own in that seal's color; Blizzard
+  shows only the active seal's. The main fill turns invisible and is raised
+  one level so its pip and text shadow draw over the colored fill, with the
+  text above both. Colored fills are desaturated so the tint reads true.
+  The container is built the first time the option is on; if the client
+  refuses it, chat says so once and the bar keeps its own fill. The fallback
+  tracker and settings sample color the bar by the seal's name, and keep the
+  seal's color through the refresh warning, like the native bar.
+- Seal rank IDs moved from `NativePrototype.lua` to `SealLogic.lua`, grouped
+  by seal; the filter for all seals is unchanged.
+- Uncommitted on base `efe5a1a`. Locally (Docker `scripts/check.ps1`):
+  luacheck clean, every Lua suite passes, Python tests and the TOC check pass;
+  `git diff --check` clean. Regression tests in `tests/native_display_test.lua`,
+  `tests/appearance_test.lua`, `tests/settings_test.lua`, and
+  `tests/addon_events_test.lua`.
+- In-game checklist (pending): the icon shows the active seal and changes
+  with a seal switch in combat; the grayed placeholder shows with no seal; each
+  seal's color is right in and out of combat, including a seal switch in
+  combat; the pip and the "Seal Timer" text draw over the colored fill; Bar
+  counts down, a chosen bar texture, and Bar's own color; the swing line and
+  an Echo emblem with the icon on; turning the options off restores the bar.
+  Whether the desaturated main-hand atlas tints well is a visual call for the
+  user. No version change.
+- Review fixes: turning **Color the bar by seal** off, or leaving the swing
+  layout, only disabled the fills container, so an active seal's fill could
+  stay on screen, frozen. The container is now hidden as well, like the Echo
+  sets. Swing bar fonts (from `efe5a1a`): a read that found only the label,
+  as when Blizzard's timer text is blank, ended the pending read, so the timer
+  font was never read. Now a read stays pending until both fonts are
+  remembered, and later out-of-combat redraws fill in only the missing one,
+  never replacing a remembered font. Choosing the swing layout in combat now
+  also reads later instead of asking the player to choose it again. Full
+  `scripts/check.sh` passes in Docker.
+- In game (2026-12-10, user report, through the junction): the review-fix
+  checklist passed. The colored fill hides when **Color the bar by seal** is
+  turned off and on other layouts, and returns on the swing layout.
+  `/psc status` lists remembered label and timer fonts, which stayed the same
+  through combat, seal loss and recast, and relogging. The rest of the
+  checklist above (seal icon, colors in combat, Bar counts down, textures)
+  was not reported separately. Committed at the user's request.
+
 ### 2026-12-08: Junction restored (test session)
 
 - The client folder was a real copy of released 0.1.30 (dated 2026-12-07,

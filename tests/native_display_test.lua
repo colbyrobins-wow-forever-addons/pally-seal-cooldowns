@@ -2,7 +2,7 @@ local addon = {}
 for _, file in ipairs({"SealLogic", "Diagnostics", "Appearance", "CooldownManager", "Echo", "SwingLine", "NativePrototype", "NativeDisplay"}) do
     assert(loadfile("PallySealCooldowns/" .. file .. ".lua"))("PallySealCooldowns", addon)
 end
-local combat, failGroup = false, false
+local combat, failGroup, failFills = false, false, false
 local configurations, groups, slots, messages = 0, {}, {}, {}
 InCombatLockdown = function() return combat end
 CustomAuraContainerAuraProcessingPolicy = {None = 0}
@@ -52,6 +52,13 @@ local function Widget(kind)
         if key == "ClearSpellName" then return function(self) self.spellName = false end end
         if key == "SetStatusBarTexture" then return function(self, texture) self.fill = texture end end
         if key == "SetStatusBarColor" then return function(self, ...) self.fillColor = {...} end end
+        if key == "GetStatusBarTexture" then return function(self)
+            self.fillTexture = rawget(self, "fillTexture") or Widget("FillTexture")
+            return self.fillTexture
+        end end
+        if key == "SetDesaturated" then return function(self, value) self.desaturated = value end end
+        if key == "SetTexCoord" then return function(self, ...) self.texCoord = {...} end end
+        if key == "SetFrameLevel" then return function(self, level) self.level = level end end
         if key == "SetTextColor" then return function(self, ...) self.color = {...} end end
         if key == "AddPoint" then return function(self, ...)
             self.points = rawget(self, "points") or {}
@@ -87,8 +94,12 @@ local function Widget(kind)
         end end
         if key == "AddAuraSlot" then return function(_, name, filter, options)
             local echo = name:find("^Echo") ~= nil
-            assert(filter == "HELPFUL" and (options.candidateFilters.includeSpellIDs[20375] == true) ~= echo)
+            local sealFill = name:find("^SealFill") ~= nil
+            if failFills and sealFill then error("Seal fill slot unavailable") end
+            assert(filter == "HELPFUL" and (sealFill
+                or (options.candidateFilters.includeSpellIDs[20375] == true) ~= echo))
             local button = Widget("NativeButton")
+            button.spellIDs = options.candidateFilters.includeSpellIDs
             slots[name] = button
             options.initializeFrame(button)
         end end
@@ -446,6 +457,96 @@ assert(display.missing.name.shown and not display.missing.label.shown)
 db.showMissingText = false
 assert(display:Apply(db) and display.missing.label.shown and not display.missing.name.shown and display.present.name.shown)
 db.swingSealName, db.showMissingText = false, true
+-- Swing bar seal icon: Blizzard's bound icon shows at the left and the fill,
+-- label, and swing line start after it.
+local present, missing = display.present, display.missing
+assert(display:Apply(db) and present.icon.alpha == 0 and present.bar.width == 416, "No icon by default")
+local labelWithout = addon.SwingLabelWidth(db)
+db.swingIcon, db.swingLine = true, true
+assert(display:Apply(db))
+assert(present.icon.alpha == 1 and missing.icon.alpha == 1 and slots.Seal.boundIcon == present.icon,
+    "The icon Blizzard binds to the active seal shows")
+assert(present.icon.width == 22 and present.icon.height == 22 and present.icon.point[4] == 5)
+assert(present.icon.texCoord[1] == 0.08 and present.icon.texCoord[4] == 0.92, "Trimmed of its edge")
+assert(present.bar.width == 393 and present.bar.point[4] == 28 and missing.bar.point[4] == 28,
+    "The fill starts after the icon")
+assert(addon.SwingLabelWidth(db) == labelWithout - 23, "The label gives the icon its room")
+assert(line.width == 393 and line.point[4] == 28, "The swing line runs over the fill only")
+assert(missing.icon.texture:find("SealOfMight", 1, true), "The placeholder icon shows without a seal")
+db.displayStyle = "icon"
+assert(display:Apply(db) and present.icon.texCoord[1] == 0 and present.icon.texCoord[4] == 1)
+db.displayStyle, db.swingIcon, db.swingLine = "swing", false, false
+assert(display:Apply(db) and present.icon.alpha == 0 and present.bar.width == 416 and present.bar.point[4] == 5)
+-- Seal colors: one slot per seal, each with a fill in its color. Blizzard
+-- shows only the active seal's, so the color holds in combat.
+assert(display.fills == nil and slots.SealFillfury == nil, "No seal fills until seal colors are chosen")
+db.swingSealColors = true
+assert(display:Apply(db))
+local fills = display.fills
+assert(fills and #fills == #addon.SealGroups and fills.container.enabled and fills.container.shown)
+local covered = {}
+for _, fill in ipairs(fills) do
+    local slot = slots["SealFill" .. fill.seal.key]
+    assert(slot == fill.button, "Each seal has its own slot")
+    for id in pairs(slot.spellIDs) do
+        assert(not covered[id], "A rank shows only one seal's fill")
+        covered[id] = true
+    end
+    assert(slot.spellIDs[fill.seal.base], "A slot matches its own seal")
+    assert(slot.boundBar == fill.bar and slot.barOptions.direction == nil, "Bound like the seal's bar")
+    assert(fill.bar.point[2] == root and fill.bar.point[4] == 5 and fill.bar.point[5] == -4
+        and fill.bar.width == 416 and fill.bar.height == 22, "Over the bar, from settings only")
+    assert(fill.bar.fill == "ui-swingtimerbar-filling-mainhand" and fill.bar.fillTexture.desaturated == true)
+end
+for id in pairs(addon.NativeSealFilters().includeSpellIDs) do assert(covered[id], "Every rank has a fill") end
+local command = slots.SealFillcommand.boundBar
+assert(command.fillColor[1] == 1 and command.fillColor[2] == 0.6 and command.fillColor[3] == 0.1,
+    "Command starts orange, its Echo's color")
+assert(present.bar.fillColor[4] == 0 and missing.bar.fillColor[4] == 1, "The seal's fill replaces the bar's")
+assert(command.level == present.barLevel and present.bar.level == present.barLevel + 1
+    and present.overlay.level == present.barLevel + 2, "Fill, then the pip and shadow, then the text")
+assert(swingArt.pip.shown, "The pip still marks the running seal")
+db.swingColorCommand, db.swingColorFury = "default", "blue"
+assert(display:Apply(db) and display.fills == fills, "Fills are built once")
+assert(command.fillTexture.desaturated == false and command.fillColor[2] == 1, "Bar's own color: the atlas fill")
+assert(slots.SealFillfury.boundBar.fillColor[3] == 1 and slots.SealFillfury.boundBar.fillColor[1] == 0.35)
+db.swingIcon, db.barCountdown, db.statusbar = true, true, "flat"
+assert(display:Apply(db) and command.width == 393 and command.point[4] == 28, "Fills follow the icon")
+assert(slots.SealFillcommand.barOptions.direction == Enum.StatusBarTimerDirection.RemainingTime,
+    "Fills count down with the bar")
+assert(command.fill == "Interface\\Buttons\\WHITE8X8", "Fills use the chosen texture")
+db.swingIcon, db.barCountdown, db.statusbar = false, false, "default"
+before = configurations
+combat = true
+db.swingColorFury = "red"
+assert(not display:Apply(db) and configurations == before, "Seal colors change outside combat only")
+combat = false
+db.swingSealColors = false
+assert(display:Apply(db) and not fills.container.enabled and fills.container.shown == false,
+    "Off: the fills hide, not just stop updating")
+assert(present.bar.fillColor[4] == 1 and present.bar.level == present.barLevel
+    and present.overlay.level == present.overlayLevel, "Off: the bar is drawn as before")
+db.swingSealColors, db.displayStyle = true, "bar"
+db.displayStyle = "swing"
+assert(display:Apply(db) and fills.container.shown == true, "Back on: the fills show again")
+db.displayStyle = "bar"
+assert(display:Apply(db) and not fills.container.enabled and fills.container.shown == false
+    and present.bar.fillColor[4] == 1, "Seal colors are for the swing bar only, and hide on other layouts")
+-- A client that refuses the fills keeps the bar's own fill, and says so once.
+failFills, db.displayStyle = true, "swing"
+local messagesBefore = #messages
+-- The second display's slots must not replace the first's in later checks.
+local displaySlots = {}
+for name, button in pairs(slots) do displaySlots[name] = button end
+local refused = addon.CreateNativeDisplay(root, db, Message)
+for name in pairs(slots) do slots[name] = displaySlots[name] end
+assert(refused and refused.fills == nil and #messages == messagesBefore + 1
+    and messages[#messages]:find("Seal colors unavailable", 1, true))
+assert(refused.present.bar.fillColor[4] == 1 and refused.present.bar.level == refused.present.barLevel,
+    "Without fills the bar keeps its own")
+assert(refused:Apply(db) and #messages == messagesBefore + 1, "Not retried on each change")
+failFills, db.swingSealColors, db.displayStyle = false, false, "swing"
+assert(display:Apply(db))
 -- Icon layouts: the segmented border, with its own sets.
 db.echoBorder, db.displayStyle = true, "icon"
 assert(display:Apply(db) and (Active()) == "Border" and display.present.bar.point[5] == -5)

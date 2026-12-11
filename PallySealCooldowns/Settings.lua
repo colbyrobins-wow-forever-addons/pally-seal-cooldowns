@@ -588,6 +588,7 @@ function addon.CreateSettings(db, apply, frameName)
         true, false), IconLayout)
     When(Checkbox("Show countdown only when refresh is due", "counterMode", "refresh", "always"), OwnDisplay)
     When(Checkbox("Show active seal instead of Seal Timer", "swingSealName", true, false), IsSwing)
+    When(Checkbox("Show seal icon", "swingIcon", true, false), IsSwing)
     When(Checkbox("Show main-hand swing line", "swingLine", true, false), IsSwing)
     -- Twist of Light's Echo stacks, drawn in the middle of the bar.
     When(Selector("Echo emblem: ", "echoEmblem", addon.EchoEmblems), BarLayout)
@@ -616,9 +617,9 @@ function addon.CreateSettings(db, apply, frameName)
     When(Selector("Combat alert: ", "missingAlert", addon.MissingAlertChoices), OwnDisplay)
     When(Checkbox("Show missing-seal text", "showMissingText", true, false), OwnDisplay)
     When(Selector("Missing symbol: ", "missingSymbol", addon.MissingSymbols), OwnDisplay)
-    -- The swing bar has no icon to stand in for.
+    -- The swing bar has an icon to stand in for only when it shows one.
     When(Selector("Placeholder icon: ", "missingIcon", addon.MissingIcons),
-        function() return OwnDisplay() and not IsSwing() end)
+        function() return OwnDisplay() and (not IsSwing() or db.swingIcon == true) end)
     When(Checkbox("Hide tracker when no seal is active", "hideWhenMissing", true, false), OwnDisplay)
     Checkbox("Play missing-seal sound", "missingSound", true, false)
     -- The native display can only confirm a missing seal outside combat.
@@ -703,6 +704,12 @@ function addon.CreateSettings(db, apply, frameName)
         function() return OwnDisplay() and not IsSwing() and db.border ~= "none" and db.border ~= "default" end)
     When(Selector("Bar texture: ", "statusbar", function() return addon.MediaChoices("statusbar") end), HasBar)
     When(Checkbox("Bar counts down (starts full, drains right to left)", "barCountdown", true, false), HasBar)
+    -- Each seal's fill color on the swing bar.
+    When(Checkbox("Color the bar by seal", "swingSealColors", true, false), IsSwing)
+    local function SealColors() return addon.SealColorsShown(db) end
+    for _, seal in ipairs(addon.SealGroups) do
+        When(Selector(seal.label .. ": ", seal.colorKey, addon.SealBarColors), SealColors)
+    end
     When(Hint("Installed SharedMedia choices appear automatically."), OwnDisplay)
 
     -- Shows the rows that apply to the chosen layout and closes the gaps.

@@ -1,5 +1,29 @@
 local _, addon = ...
 
+-- Forever beta rank IDs from talentsforever.com/data.json, adapted from the
+-- installed ForeverAuras rank dataset dated 2026-09-24 (CC BY 4.0).
+-- Only spell ID data is reused; native display implementation is independent.
+-- Attribution: https://talentsforever.com / https://creativecommons.org/licenses/by/4.0/
+-- Each seal also has the spell whose name identifies it (base), the saved
+-- setting for its swing bar color, and that color's default, its Echo's.
+addon.SealGroups = {
+    {key = "command", label = "Command", base = 20375, colorKey = "swingColorCommand",
+        color = "orange", ids = {20375, 20915, 20918, 20919, 20920}},
+    {key = "fury", label = "Fury", base = 20163, colorKey = "swingColorFury",
+        color = "red", ids = {1311649, 1311656, 20163, 20419, 20421, 20422, 20423}},
+    {key = "justice", label = "Justice", base = 20164, colorKey = "swingColorJustice",
+        color = "purple", ids = {20164}},
+    {key = "light", label = "Light", base = 20165, colorKey = "swingColorLight",
+        color = "white", ids = {20165, 20347, 20348, 20349}},
+    {key = "righteousness", label = "Righteousness", base = 20154,
+        colorKey = "swingColorRighteousness", color = "yellow",
+        ids = {20154, 21084, 20287, 20288, 20289, 20290, 20291, 20292, 20293}},
+    {key = "wisdom", label = "Wisdom", base = 20166, colorKey = "swingColorWisdom",
+        color = "blue", ids = {20166, 20356, 20357}},
+    {key = "crusader", label = "Crusader", base = 21082, colorKey = "swingColorCrusader",
+        color = "green", ids = {21082, 20162, 20305, 20306, 20307, 20308}},
+}
+
 -- Query only known seals, avoiding unrelated secret combat auras.
 function addon.FindSeal(names, query, diagnostics)
     local restricted = false

@@ -20,10 +20,12 @@ function addon.StyleSwingLine(line, frame, db)
     local shown = addon.SwingLineShown(db)
     line:SetShown(shown)
     if not shown then return end
-    local width, height = addon.SwingSize(db)
-    line:SetSize(width - 2 * addon.SwingInsetX, math.max(2, math.floor(height * 0.1 + 0.5)))
+    local _, height = addon.SwingSize(db)
+    -- Over the fill only, clear of the seal icon.
+    local left, width = addon.SwingBarArea(db)
+    line:SetSize(width, math.max(2, math.floor(height * 0.1 + 0.5)))
     line:ClearAllPoints()
-    line:SetPoint("TOPLEFT", frame, "TOPLEFT", addon.SwingInsetX, -addon.SwingInsetY)
+    line:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -addon.SwingInsetY)
 end
 
 local function SetValue(value)

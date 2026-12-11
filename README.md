@@ -134,7 +134,7 @@ when Border is None), so changing layout changes which options are listed.
   attaches to Blizzard's bar (see below).
 - **Swing timer bar**: built from the same artwork as Forever's main-hand
   swing timer (frame, background, fill, edge pip, and label shadow), with no
-  icon, "Seal Timer" on the left (a fixed title like Blizzard's "Main Hand",
+  icon unless **Show seal icon** is on, "Seal Timer" on the left (a fixed title like Blizzard's "Main Hand",
   shown even when **Show seal name** is off), and the time left in tenths of a
   second on the right. It defaults to 426 by 30 pixels, the size of Blizzard's
   main-hand timer in the Modern Edit Mode layout. **Match Blizzard's size**
@@ -198,6 +198,20 @@ text** is on. A long name is shortened to stay clear of an Echo emblem.
 **Show main-hand swing line** (Swing timer bar, off by default) adds a thin line
 under the bar's top border that fills with each main-hand swing. It works in
 combat and does not need Blizzard's own swing timer to be shown.
+
+**Show seal icon** (Swing timer bar, off by default) puts the active seal's
+icon at the left end of the bar, inside the frame; the fill, label, and swing
+line start after it. With no seal it shows the **Placeholder icon**, grayed.
+
+**Color the bar by seal** (Swing timer bar, under **Style**, off by default)
+gives the fill a color for each seal: Command, Fury, Justice, Light,
+Righteousness, Wisdom, and Crusader each have their own setting. Each starts
+with its Echo's color (Command orange, Fury red, Justice purple, Light white,
+Righteousness yellow, Wisdom blue, Crusader green). The choices are
+**Bar's own color**, which leaves that seal's fill as the bar texture draws it,
+red, orange, yellow, green, blue, purple, Paladin pink, and white. Blizzard
+picks the active seal's fill, so the color stays right in combat. The color
+also stays while a refresh is due.
 
 The **No seal active** section controls the
 missing-seal state:

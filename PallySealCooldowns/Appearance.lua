@@ -244,6 +244,11 @@ function addon.NormalizeDisplayOptions(db)
     if not Choice(addon.EchoPositions, db.echoPosition) then db.echoPosition = "middle" end
     db.swingSealName = db.swingSealName == true
     db.swingLine = db.swingLine == true
+    db.swingIcon = db.swingIcon == true
+    db.swingSealColors = db.swingSealColors == true
+    for _, seal in ipairs(addon.SealGroups) do
+        if not Choice(addon.SealBarColors, db[seal.colorKey]) then db[seal.colorKey] = seal.color end
+    end
     db.echoBorder = db.echoBorder == true
     db.echoSealBox = db.echoSealBox == true
     db.echoPulse = db.echoPulse ~= false
@@ -322,14 +327,78 @@ function addon.SwingNamesSeal(db, missing)
         and (not missing or db.showMissingText ~= false)
 end
 
+function addon.SwingIconShown(db)
+    return db.displayStyle == "swing" and db.swingIcon == true
+end
+
+-- The swing bar's fill: its left edge from the frame's left, width, and
+-- height. The seal icon, when shown, sits in the inset before it.
+function addon.SwingBarArea(db)
+    local width, height = addon.SwingSize(db)
+    local fillHeight = height - 2 * addon.SwingInsetY
+    local left = addon.SwingInsetX + (addon.SwingIconShown(db) and fillHeight + 1 or 0)
+    return left, width - left - addon.SwingInsetX, fillHeight
+end
+
 -- Room for the swing bar's label, clear of the timer or an emblem.
 function addon.SwingLabelWidth(db)
     local width = addon.SwingSize(db)
+    local shift = addon.SwingBarArea(db) - addon.SwingInsetX
     local box = db.echoPosition ~= "above" and addon.EchoLayout(db)
-    if not box then return width - 65 end
+    if not box then return width - 65 - shift end
     local sealBox = addon.SealBoxLayout(db)
     local left = math.min(box.x - box.width / 2, sealBox and sealBox.left or math.huge)
-    return math.max(40, left - addon.SwingInsetX - 12)
+    return math.max(40, left - addon.SwingInsetX - 12 - shift)
+end
+
+-- Fill colors a seal can give the swing bar. The bar's own leaves the fill
+-- as the bar texture draws it; the others tint a desaturated fill.
+addon.SealBarColors = {
+    {key = "default", label = "Bar's own color"},
+    {key = "red", label = "Red", rgb = {1, 0.35, 0.2}},
+    {key = "orange", label = "Orange", rgb = {1, 0.6, 0.1}},
+    {key = "yellow", label = "Yellow", rgb = {1, 0.9, 0.4}},
+    {key = "green", label = "Green", rgb = {0.4, 0.9, 0.35}},
+    {key = "blue", label = "Blue", rgb = {0.35, 0.65, 1}},
+    {key = "purple", label = "Purple", rgb = {0.7, 0.45, 1}},
+    {key = "pink", label = "Paladin pink", rgb = {0.96, 0.55, 0.73}},
+    {key = "white", label = "White", rgb = {1, 1, 1}},
+}
+
+function addon.SealColorsShown(db)
+    return db.displayStyle == "swing" and db.swingSealColors == true
+end
+
+-- The color the seal gives the swing bar's fill, or nil for the bar's own.
+function addon.SealBarRGB(db, seal)
+    if not seal or not addon.SealColorsShown(db) then return nil end
+    local choice = Choice(addon.SealBarColors, db[seal.colorKey])
+    if choice and choice.rgb then return unpack(choice.rgb) end
+end
+
+-- The seal group of a readable aura name, by its base spell's name.
+local sealsByName = {}
+function addon.SealGroupForName(name)
+    if not addon.IsReadable(name) or type(name) ~= "string" then return nil end
+    if sealsByName[name] then return sealsByName[name] end
+    if not (C_Spell and C_Spell.GetSpellName) then return nil end
+    for _, seal in ipairs(addon.SealGroups) do
+        local base = C_Spell.GetSpellName(seal.base)
+        if addon.IsReadable(base) and base == name then
+            sealsByName[name] = seal
+            return seal
+        end
+    end
+end
+
+-- Colors a fill for its seal, or in the layout's active color; alpha 0
+-- leaves the fill invisible. Call after the fill texture is set.
+function addon.ColorSealFill(bar, db, seal, alpha)
+    local red, green, blue = addon.SealBarRGB(db, seal)
+    local fill = bar:GetStatusBarTexture()
+    if fill and fill.SetDesaturated then fill:SetDesaturated(red ~= nil) end
+    if not red then red, green, blue = addon.ActiveBarRGB(db) end
+    bar:SetStatusBarColor(red, green, blue, alpha or 1)
 end
 
 function addon.SwingSize(db)
@@ -444,8 +513,14 @@ function addon.NormalizeSwingFonts(db)
     db.blizzardSwingFonts = saved
     addon.SavedSwingFonts = saved
     -- Players already on the swing layout from 0.1.30 never choose it again,
-    -- so they get one read; see MatchSwingFont.
-    addon.SwingFontsPending = db.displayStyle == "swing" and next(saved) == nil
+    -- and a read can miss a blank text, so a missing font is read at a
+    -- later redraw; see MatchSwingFont.
+    addon.SwingFontsPending = db.displayStyle == "swing" and not addon.SwingFontsComplete()
+end
+
+function addon.SwingFontsComplete()
+    local saved = addon.SavedSwingFonts
+    return saved ~= nil and ValidSwingFont(saved.label) and ValidSwingFont(saved.timer)
 end
 
 local function Idle()
@@ -454,23 +529,25 @@ local function Idle()
 end
 
 -- Reads the fonts of Blizzard's main-hand swing timer and remembers them for
--- every later layout, across sessions. Called only when the swing layout is
--- chosen, and once for upgraders: Blizzard's texts change while it runs
--- (blank right after login, others fill in during combat), so reading at
--- redraws could pick a different font. Out of combat only; with both, only
--- when the label and timer are both found. Returns whether it read any.
-function addon.ReadSwingFonts(both)
+-- every later layout, across sessions. Called when the swing layout is
+-- chosen, and at redraws while a font is still missing: Blizzard's texts
+-- change while it runs (blank right after login, others fill in during
+-- combat), so a remembered font is never read again at a redraw. Out of
+-- combat only; with missingOnly, fills in only fonts not yet remembered.
+-- Stays pending until both the label and timer are remembered. Returns
+-- whether it read any.
+function addon.ReadSwingFonts(missingOnly)
     local saved = addon.SavedSwingFonts
     if not saved or not Idle() then return false end
-    local fonts, found = addon.BlizzardSwingFonts(), {}
+    local fonts, read = addon.BlizzardSwingFonts(), false
     for _, part in ipairs({"label", "timer"}) do
         local font = fonts[part]
-        if ValidSwingFont(font) then found[part] = {font[1], font[2], font[3]} end
+        if ValidSwingFont(font) and not (missingOnly and ValidSwingFont(saved[part])) then
+            saved[part], read = {font[1], font[2], font[3]}, true
+        end
     end
-    if both and not (found.label and found.timer) or not next(found) then return false end
-    for part, font in pairs(found) do saved[part] = font end
-    addon.SwingFontsPending = false
-    return true
+    addon.SwingFontsPending = not addon.SwingFontsComplete()
+    return read
 end
 
 -- Gives a swing bar text Blizzard's remembered font as its game default, which
@@ -561,7 +638,8 @@ function addon.StyleSwingArt(art, parent, bar, db, missing)
         art.shadow:ClearAllPoints()
         art.shadow:SetPoint("TOPLEFT", bar, "TOPLEFT")
         art.shadow:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT")
-        art.shadow:SetWidth(math.min(171, (addon.SwingSize(db)) - 2 * addon.SwingInsetX))
+        local _, barWidth = addon.SwingBarArea(db)
+        art.shadow:SetWidth(math.min(171, barWidth))
         art.pip:SetAtlas(addon.SwingAtlas.pip, true)
         art.pip:ClearAllPoints()
         art.pip:SetPoint("RIGHT", bar:GetStatusBarTexture(), "RIGHT", 0, 0)

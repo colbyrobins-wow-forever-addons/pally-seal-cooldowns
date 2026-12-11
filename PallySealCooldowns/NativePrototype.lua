@@ -2,23 +2,12 @@ local _, addon = ...
 local panel, container
 local failure
 
--- Forever beta rank IDs from talentsforever.com/data.json, adapted from the
--- installed ForeverAuras rank dataset dated 2026-09-24 (CC BY 4.0).
--- Only spell ID data is reused; native display implementation is independent.
--- Attribution: https://talentsforever.com / https://creativecommons.org/licenses/by/4.0/
-local sealRanks = {
-    20375, 20915, 20918, 20919, 20920, -- Command
-    1311649, 1311656, 20163, 20419, 20421, 20422, 20423, -- Fury
-    20164, -- Justice
-    20165, 20347, 20348, 20349, -- Light
-    20154, 21084, 20287, 20288, 20289, 20290, 20291, 20292, 20293, -- Righteousness
-    20166, 20356, 20357, -- Wisdom
-    21082, 20162, 20305, 20306, 20307, 20308, -- Crusader
-}
-
-function addon.NativeSealFilters()
+-- Every seal's ranks, or only the given seal's.
+function addon.NativeSealFilters(seal)
     local ids = {}
-    for _, id in ipairs(sealRanks) do ids[id] = true end
+    for _, group in ipairs(seal and {seal} or addon.SealGroups) do
+        for _, id in ipairs(group.ids) do ids[id] = true end
+    end
     return {includeSpellIDs = ids}
 end
 

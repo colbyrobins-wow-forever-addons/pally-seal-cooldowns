@@ -185,7 +185,7 @@ for _, widget in ipairs(widgets) do
     counts[widget.kind] = (counts[widget.kind] or 0) + 1
 end
 assert(counts.EditBox == counts.Slider, "Every slider has a value box")
-assert(counts.CheckButton == 21 and counts.Slider == 10, "No controls are lost")
+assert(counts.CheckButton == 23 and counts.Slider == 10, "No controls are lost")
 assert(counts.ScrollFrame == 1, "All settings share one scrolling page")
 
 -- General page.
@@ -737,6 +737,32 @@ assert(not Shown("Button", "Classic Gold") and not Shown("Button", "Paladin Pink
 assert(not Shown("Button", "Snap position: ") and not Shown("Slider", "Gap from bar: "),
     "Snapping is not offered for the swing bar")
 assert(Shown("Button", "Minimal") and Shown("Button", "Clean Text"))
+-- The seal icon brings back the placeholder for it; seal colors reveal one
+-- color per seal, right after the bar options.
+assert(Shown("CheckButton", "Show seal icon") and Shown("CheckButton", "Color the bar by seal"))
+assert(not Shown("Button", "Righteousness: ") and not Shown("Button", "Crusader: "), "Colors wait for the checkbox")
+Click(Find("CheckButton", "Show seal icon"), true)
+assert(db.swingIcon == true and Shown("Button", "Placeholder icon: "), "The icon has a placeholder without a seal")
+Click(Find("CheckButton", "Show seal icon"), false)
+assert(not Shown("Button", "Placeholder icon: "))
+Click(Find("CheckButton", "Color the bar by seal"), true)
+assert(db.swingSealColors == true)
+local sealColorTop = Top(Find("CheckButton", "Color the bar by seal"))
+for _, seal in ipairs(addon.SealGroups) do
+    local selector = Find("Button", seal.label .. ": ")
+    assert(selector.shown and Top(selector) == sealColorTop - 35, seal.label .. " follows the one before it")
+    sealColorTop = Top(selector)
+end
+local fury = Find("Button", "Fury: ")
+assert(fury.value == "Fury: Red  >")
+fury.scripts.OnClick(fury, "LeftButton")
+assert(db.swingColorFury == "orange" and fury.value == "Fury: Orange  >", "A seal's color cycles like any choice")
+fury.scripts.OnClick(fury, "RightButton")
+Click(Find("CheckButton", "Color the bar by seal"), false)
+assert(not Shown("Button", "Fury: "))
+Choose("bar")
+assert(not Shown("CheckButton", "Show seal icon") and not Shown("CheckButton", "Color the bar by seal"),
+    "Seal icon and colors are swing bar options")
 Choose("icon")
 db.border = "none"
 panel:Synchronize()
@@ -773,7 +799,8 @@ for _, hidden in ipairs({{"CheckButton", "Show active seal"}, {"CheckButton", "S
     {"Slider", "Swing bar height: "}, {"Button", "Match Blizzard's size"},
     {"Button", "Combat alert: "}, {"CheckButton", "Hide tracker when no seal"},
     {"CheckButton", "Show missing-seal text"}, {"Button", "Missing symbol: "}, {"Button", "Placeholder icon: "},
-    {"Button", "Font: "}, {"Button", "Border: "}, {"Button", "Warning color: "}, {"Button", "Minimal"}}) do
+    {"Button", "Font: "}, {"Button", "Border: "}, {"Button", "Warning color: "}, {"Button", "Minimal"},
+    {"CheckButton", "Show seal icon"}, {"CheckButton", "Color the bar by seal"}, {"Button", "Fury: "}}) do
     assert(not Shown(hidden[1], hidden[2]), hidden[2] .. " does not apply when nothing is drawn")
 end
 for _, label in ipairs({"Position & size", "What to show", "Style"}) do

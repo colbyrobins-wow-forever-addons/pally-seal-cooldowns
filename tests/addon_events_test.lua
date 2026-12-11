@@ -140,8 +140,8 @@ assert(PallySealCooldownsDB.displayStyle == "bar")
 assert(counterText == "30", "Changing layout must preserve the running timer")
 assert(smallTexts["Seal 20154"], "Other layouts show the seal name")
 smallTexts = {}
--- Choosing the swing layout is the one time Blizzard's swing bar fonts are
--- read; without its bar the player is told how to retry.
+-- Choosing the swing layout is when Blizzard's swing bar fonts are read;
+-- without its bar the player is told it will be read later.
 local swingChat = {}
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, text) swingChat[#swingChat + 1] = text end}
 SlashCmdList.PALLYSEALCOOLDOWNS("style swing")
@@ -179,6 +179,20 @@ PallySealCooldownsDB.barCountdown = true
 scripts.OnUpdate(widget, 0.1)
 assert(math.abs(barValue - 5 / 30) < 1e-9, "Countdown option drains the estimated bar")
 PallySealCooldownsDB.barCountdown = false
+-- Swing bar seal colors: the fallback finds the seal by name and keeps its
+-- color through the refresh warning, like the native bar.
+local barColor, fillDesaturated
+widget.SetStatusBarColor = function(_, ...) barColor = {...} end
+widget.SetDesaturated = function(_, value) fillDesaturated = value end
+PallySealCooldownsDB.displayStyle, PallySealCooldownsDB.swingSealColors = "swing", true
+scripts.OnUpdate(widget, 0.1)
+assert(fillDesaturated == true and barColor[1] == 1 and barColor[2] == 0.9 and barColor[3] == 0.4,
+    "Righteousness tints the desaturated fill yellow, even while refresh is due")
+PallySealCooldownsDB.swingSealColors = false
+scripts.OnUpdate(widget, 0.1)
+assert(fillDesaturated == false and barColor[2] == 0.35, "Without seal colors refresh is the warning color")
+widget.SetStatusBarColor, widget.SetDesaturated = nil, nil
+PallySealCooldownsDB.displayStyle = "icon"
 SlashCmdList.PALLYSEALCOOLDOWNS("warn 3")
 scripts.OnUpdate(widget, 0.1)
 assert(counterText == "", "Counter follows a changed warning threshold")

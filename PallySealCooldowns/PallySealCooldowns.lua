@@ -193,22 +193,23 @@ ApplyLayout = function()
     glow:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 20, -20)
     local swing = db.displayStyle == "swing"
     title:SetWordWrap(not swing)
-    icon:SetAlpha(swing and 0 or 1)
+    icon:SetAlpha(swing and not addon.SwingIconShown(db) and 0 or 1)
     cooldown:SetAlpha(swing and 0 or 1)
     if swing then
-        -- Swing timer bar: Blizzard_SwingTimer geometry, with no visible icon.
+        -- Swing timer bar: Blizzard_SwingTimer geometry; the icon is optional.
         local width, height = addon.SwingSize(db)
         local insetX, insetY = addon.SwingInsetX, addon.SwingInsetY
+        local barLeft, barWidth, barHeight = addon.SwingBarArea(db)
         frame:SetSize(width, height)
         background:Hide()
         barBackground:Hide()
-        icon:SetSize(height - 2 * insetY, height - 2 * insetY)
+        icon:SetSize(barHeight, barHeight)
         icon:SetPoint("LEFT", frame, "LEFT", insetX, 0)
         glow:ClearAllPoints()
         glow:SetPoint("TOPLEFT", frame, "TOPLEFT", -12, 12)
         glow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 12, -12)
-        bar:SetSize(width - 2 * insetX, height - 2 * insetY)
-        bar:SetPoint("TOPLEFT", frame, "TOPLEFT", insetX, -insetY)
+        bar:SetSize(barWidth, barHeight)
+        bar:SetPoint("TOPLEFT", frame, "TOPLEFT", barLeft, -insetY)
         bar:SetAlpha(1)
         bar:SetStatusBarTexture(addon.SwingFill(db) or "Interface\\TargetingFrame\\UI-StatusBar")
         title:SetPoint("LEFT", bar, "LEFT", 10, 0)
@@ -561,7 +562,7 @@ local function Render()
         timer:SetText("")
         status:SetText("ACTIVE")
         bar:SetValue(1)
-        bar:SetStatusBarColor(addon.ActiveBarRGB(db))
+        addon.ColorSealFill(bar, db, addon.SealGroupForName(aura.name))
     elseif state == "missing" then
         timer:SetText(addon.MissingSymbol(db))
         status:SetText("REFRESH SEAL")
@@ -571,8 +572,12 @@ local function Render()
         if previewing and state == "active" then status:SetText("SAMPLE") end
         local fraction = remaining / aura.duration
         bar:SetValue(db.barCountdown and fraction or 1 - fraction)
-        if state == "refresh" then bar:SetStatusBarColor(addon.WarningRGB(db))
-        else bar:SetStatusBarColor(addon.ActiveBarRGB(db)) end
+        -- A seal's own color stays through the warning, as on the native bar.
+        local seal = addon.SealGroupForName(aura.name)
+        addon.ColorSealFill(bar, db, seal)
+        if state == "refresh" and not addon.SealBarRGB(db, seal) then
+            bar:SetStatusBarColor(addon.WarningRGB(db))
+        end
         if db.counterMode == "refresh" and state == "active" then
             timer:SetText("")
         else
@@ -683,11 +688,12 @@ local appliedStyle
 local function ApplySettings()
     if db.displayStyle ~= appliedStyle then
         appliedStyle = db.displayStyle
-        addon.SwingFontsPending = false
-        -- Choosing the swing layout is when Blizzard's swing bar fonts are read.
+        -- Choosing the swing layout is when Blizzard's swing bar fonts are
+        -- read; a font it misses (or all, in combat) is read at a later redraw.
+        addon.SwingFontsPending = appliedStyle == "swing"
         if appliedStyle == "swing" and not addon.ReadSwingFonts() then
-            Message("Couldn't read Blizzard's swing timer fonts. Show its swing timer in Edit Mode, "
-                .. "then choose another layout and Swing timer bar again, out of combat.")
+            Message("Couldn't read Blizzard's swing timer fonts yet. They're read once its swing timer "
+                .. "shows out of combat; turn it on in Edit Mode if it's hidden.")
         end
     end
     ApplyPosition()

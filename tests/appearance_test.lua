@@ -247,27 +247,48 @@ addon.NormalizeDisplayOptions(remembered)
 assert(remembered.swingFonts == nil, "Fonts saved by the test build are dropped")
 assert(remembered.blizzardSwingFonts.label == nil and remembered.blizzardSwingFonts.junk == nil
     and remembered.blizzardSwingFonts.timer[2] == 14, "Only well-formed remembered fonts are kept")
-assert(not addon.SwingFontsPending, "Remembered fonts mean no upgrade read")
--- Upgraders already on the swing layout get one read at a redraw, once
--- Blizzard's bar shows both texts out of combat.
+assert(addon.SwingFontsPending, "A font still missing, here the label, is read at a later redraw")
+remembered.blizzardSwingFonts.label = {"Fonts\\FRIZQT__.TTF", 11, ""}
+addon.NormalizeDisplayOptions(remembered)
+assert(not addon.SwingFontsPending, "Both fonts remembered mean no read")
+-- Upgraders already on the swing layout get a read at a redraw, out of combat.
 local upgraded = {displayStyle = "swing"}
 addon.NormalizeDisplayOptions(upgraded)
-assert(addon.SwingFontsPending, "An upgrader on the swing layout is due one read")
-SwingTimerMainHandFrame = {GetRegions = function()
-    return FontString("Fonts\\FRIZQT__.TTF", 11, "", "Main Hand", "LEFT")
+assert(addon.SwingFontsPending, "An upgrader on the swing layout is due a read")
+local labelOnlyBar = {GetRegions = function()
+    return FontString("Fonts\\FRIZQT__.TTF", 11, "", "Main Hand", "LEFT"),
+        FontString("Fonts\\ARIALN.TTF", 13, "OUTLINE", "", "CENTER")
 end, GetChildren = function() end}
+SwingTimerMainHandFrame = labelOnlyBar
 addon.MatchSwingFont(ours, "label")
-assert(addon.SwingFontsPending and next(upgraded.blizzardSwingFonts) == nil,
-    "A half-filled Blizzard bar, as right after login, is not read")
-SwingTimerMainHandFrame = idleBlizzardBar
+assert(addon.SwingFontsPending and upgraded.blizzardSwingFonts.label[2] == 11
+    and upgraded.blizzardSwingFonts.timer == nil,
+    "A blank Blizzard timer leaves the timer font pending, the label read")
+SwingTimerMainHandFrame = {GetRegions = function()
+    return FontString("Fonts\\ARIALN.TTF", 16, "", "Off Hand", "LEFT"), blizzardTimer
+end, GetChildren = function() end}
 inCombat = true
-addon.MatchSwingFont(ours, "label")
-assert(addon.SwingFontsPending, "The upgrade read waits for the end of combat")
+addon.MatchSwingFont(ours, "timer")
+assert(addon.SwingFontsPending and upgraded.blizzardSwingFonts.timer == nil, "Pending reads wait for the end of combat")
 inCombat = false
-local upgradedLabel = FontString("Fonts\\FRIZQT__.TTF", 10, "", "", "LEFT")
-addon.MatchSwingFont(upgradedLabel, "label")
+local upgradedTimer = FontString("Fonts\\FRIZQT__.TTF", 10, "", "", "LEFT")
+addon.MatchSwingFont(upgradedTimer, "timer")
 assert(not addon.SwingFontsPending and upgraded.blizzardSwingFonts.timer[2] == 13
-    and select(2, upgradedLabel:GetFont()) == 11, "The upgrade read happens once and is used at once")
+    and select(2, upgradedTimer:GetFont()) == 13, "The missing font is filled in and used at once")
+assert(upgraded.blizzardSwingFonts.label[2] == 11, "A pending read never replaces a remembered font")
+-- Choosing the swing layout while Blizzard's timer is blank: the label is
+-- read now and the timer at a later redraw, not given up on.
+local chosen = {displayStyle = "bar"}
+addon.NormalizeDisplayOptions(chosen)
+SwingTimerMainHandFrame = labelOnlyBar
+chosen.displayStyle = "swing"
+addon.SwingFontsPending = true
+assert(addon.ReadSwingFonts() == true and addon.SwingFontsPending and chosen.blizzardSwingFonts.timer == nil,
+    "A label-only read keeps the timer pending")
+SwingTimerMainHandFrame = idleBlizzardBar
+addon.MatchSwingFont(upgradedTimer, "timer")
+assert(not addon.SwingFontsPending and chosen.blizzardSwingFonts.timer[2] == 13,
+    "The timer font is read once Blizzard shows it")
 addon.SavedSwingFonts, addon.SwingFontsPending, UnitAffectingCombat = nil, nil, nil
 SwingTimerMainHandFrame = nil
 assert(addon.DescribeBlizzardSwing()[1] == "Blizzard swing timer: not found.")
@@ -291,4 +312,64 @@ assert(addon.DescribeBlizzardSwing()[1]:find("unreadable", 1, true), "Unreadable
 SwingTimerMainHandFrame, UIParent = nil, nil
 assert(addon.MissingIconPath({missingIcon = "might"}):find("Spell_Holy_SealOfMight", 1, true))
 assert(addon.MissingIconPath({missingIcon = "command"}):find("Ability_Warrior_InnerRage", 1, true))
+-- Swing bar seal icon: off by default; it takes a square of the inset and
+-- the fill, label room, and swing line start after it.
+local swingIconDb = {displayStyle = "swing", swingIcon = "yes", echoPosition = "above"}
+addon.NormalizeDisplayOptions(swingIconDb)
+assert(swingIconDb.swingIcon == false and swingIconDb.swingSealColors == false, "Both options start off")
+local left, width, height = addon.SwingBarArea(swingIconDb)
+assert(left == 5 and width == 416 and height == 22, "Without the icon the fill keeps Blizzard's insets")
+local labelWithout = addon.SwingLabelWidth(swingIconDb)
+swingIconDb.swingIcon = true
+left, width, height = addon.SwingBarArea(swingIconDb)
+assert(left == 28 and width == 393 and height == 22, "The fill starts 1 px after a 22 px icon")
+assert(addon.SwingLabelWidth(swingIconDb) == labelWithout - 23, "The label loses the icon's room")
+swingIconDb.displayStyle = "bar"
+assert(not addon.SwingIconShown(swingIconDb), "Only the swing layout shows the icon")
+-- Seal colors: every seal starts with its Echo's color; invalid ones repair.
+local colorDb = {displayStyle = "swing", swingColorFury = "plaid", swingColorWisdom = "pink"}
+addon.NormalizeDisplayOptions(colorDb)
+local defaults = {command = "orange", fury = "red", justice = "purple", light = "white",
+    righteousness = "yellow", wisdom = "pink", crusader = "green"}
+local ranks = {}
+for _, seal in ipairs(addon.SealGroups) do
+    assert(colorDb[seal.colorKey] == defaults[seal.key], "Default color for " .. seal.key)
+    for _, id in ipairs(seal.ids) do
+        assert(not ranks[id], "Each rank belongs to one seal")
+        ranks[id] = seal.key
+    end
+    assert(ranks[seal.base] == seal.key, "A seal's base spell is one of its ranks")
+end
+assert(ranks[20375] == "command" and ranks[20154] == "righteousness" and ranks[1311649] == "fury")
+local fury = addon.SealGroups[2]
+assert(fury.key == "fury" and addon.SealBarRGB(colorDb, fury) == nil, "Off: the bar keeps its own color")
+colorDb.swingSealColors = true
+local red, green, blue = addon.SealBarRGB(colorDb, fury)
+assert(red == 1 and green == 0.35 and blue == 0.2)
+colorDb.swingColorFury = "default"
+assert(addon.SealBarRGB(colorDb, fury) == nil, "Bar's own color leaves the fill alone")
+assert(addon.SealBarRGB(colorDb, nil) == nil, "An unknown seal keeps the bar's color")
+colorDb.swingColorFury, colorDb.displayStyle = "red", "bar"
+assert(addon.SealBarRGB(colorDb, fury) == nil, "Seal colors are for the swing bar only")
+colorDb.displayStyle = "swing"
+-- A colored fill is desaturated so the color reads true; the bar's own is not.
+local fillTexture = {SetDesaturated = function(self, value) self.desaturated = value end}
+local fillBar = {GetStatusBarTexture = function() return fillTexture end,
+    SetStatusBarColor = function(self, ...) self.color = {...} end}
+addon.ColorSealFill(fillBar, colorDb, fury)
+assert(fillTexture.desaturated == true and fillBar.color[2] == 0.35 and fillBar.color[4] == 1)
+colorDb.swingColorFury = "default"
+addon.ColorSealFill(fillBar, colorDb, fury)
+local _, ownGreen = addon.ActiveBarRGB(colorDb)
+assert(fillTexture.desaturated == false and fillBar.color[2] == ownGreen and ownGreen == 0.72,
+    "Bar's own color: a plain fill keeps its gold, untinted")
+addon.ColorSealFill(fillBar, colorDb, fury, 0)
+assert(fillBar.color[4] == 0, "Alpha passes through")
+-- The fallback tracker finds a seal by its base spell's name.
+assert(addon.SealGroupForName("Seal of Fury") == nil, "No spell names, no seal")
+C_Spell = {GetSpellName = function(id) return id == 20163 and "Seal of Fury" or "Other " .. id end}
+assert(addon.SealGroupForName("Seal of Fury") == fury)
+assert(addon.SealGroupForName("Unknown") == nil and addon.SealGroupForName(nil) == nil)
+C_Spell = nil
+assert(addon.SealGroupForName("Seal of Fury") == fury, "Found names are remembered")
 io.write("Appearance tests passed.\n")

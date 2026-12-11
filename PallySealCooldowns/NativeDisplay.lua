@@ -17,6 +17,9 @@ local function CreateWidgets(parent)
     view.overlay = CreateFrame("Frame", nil, parent)
     view.overlay:SetAllPoints(parent)
     view.overlay:SetFrameLevel(view.cooldown:GetFrameLevel() + 1)
+    -- Seal colors draw each seal's fill at the bar's level and raise the bar
+    -- (its pip and text shadow) and the text above it; see StyleSealFills.
+    view.barLevel, view.overlayLevel = view.bar:GetFrameLevel(), view.overlay:GetFrameLevel()
     -- BackdropTemplate reads inherited geometry in Lua, which is secret for
     -- native aura descendants. Draw borders from fixed configuration instead.
     view.edges = {}
@@ -105,7 +108,13 @@ local function StyleBorder(view, db, missing, iconSize)
     end
 end
 
-local function Style(view, db, missing, iconSize)
+local function FillTexture(db)
+    return (db.displayStyle == "swing" and addon.SwingFill(db))
+        or addon.MediaPath("statusbar", db.statusbar) or "Interface\\TargetingFrame\\UI-StatusBar"
+end
+
+-- colored: each seal's own fill shows in place of this bar's; see StyleSealFills.
+local function Style(view, db, missing, iconSize, colored)
     local width, height = Dimensions(db, iconSize)
     view.frame:SetSize(width, height)
     for _, region in ipairs({view.icon, view.cooldown, view.bar, view.name, view.timer, view.status}) do
@@ -113,7 +122,9 @@ local function Style(view, db, missing, iconSize)
     end
     local swing = db.displayStyle == "swing"
     -- Alpha, not Hide: the native button still drives the bound icon and swipe.
-    view.icon:SetAlpha(swing and 0 or 1)
+    view.icon:SetAlpha(swing and not addon.SwingIconShown(db) and 0 or 1)
+    -- The swing bar's icon is trimmed of its edge, like the seal box's.
+    if swing then view.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else view.icon:SetTexCoord(0, 1, 0, 1) end
     view.cooldown:SetAlpha(swing and 0 or 1)
     view.back:SetAlpha(swing and 0 or 1)
     view.name:SetFontObject(swing and "GameFontHighlightSmall" or "GameFontNormalSmall")
@@ -127,10 +138,11 @@ local function Style(view, db, missing, iconSize)
     if swing then
         -- Blizzard_SwingTimer geometry: bar inset 5/4, labels 10 px inside it.
         local insetX, insetY = addon.SwingInsetX, addon.SwingInsetY
-        view.icon:SetSize(height - 2 * insetY, height - 2 * insetY)
+        local barLeft, barWidth, barHeight = addon.SwingBarArea(db)
+        view.icon:SetSize(barHeight, barHeight)
         view.icon:SetPoint("LEFT", view.frame, "LEFT", insetX, 0)
-        view.bar:SetSize(width - 2 * insetX, height - 2 * insetY)
-        view.bar:SetPoint("TOPLEFT", view.frame, "TOPLEFT", insetX, -insetY)
+        view.bar:SetSize(barWidth, barHeight)
+        view.bar:SetPoint("TOPLEFT", view.frame, "TOPLEFT", barLeft, -insetY)
         view.name:SetPoint("LEFT", view.bar, "LEFT", 10, 0)
         view.name:SetWidth(addon.SwingLabelWidth(db))
         view.name:SetJustifyH("LEFT")
@@ -174,9 +186,11 @@ local function Style(view, db, missing, iconSize)
         else view.icon:RemoveMaskTexture(view.mask) end
         view.masked = masked
     end
-    view.bar:SetStatusBarTexture((swing and addon.SwingFill(db))
-        or addon.MediaPath("statusbar", db.statusbar) or "Interface\\TargetingFrame\\UI-StatusBar")
-    view.bar:SetStatusBarColor(addon.ActiveBarRGB(db))
+    view.bar:SetStatusBarTexture(FillTexture(db))
+    local red, green, blue = addon.ActiveBarRGB(db)
+    view.bar:SetStatusBarColor(red, green, blue, colored and not missing and 0 or 1)
+    view.bar:SetFrameLevel(view.barLevel + (colored and 1 or 0))
+    view.overlay:SetFrameLevel(colored and view.barLevel + 2 or view.overlayLevel)
     -- Missing-seal text also needs its own toggle; active text ignores it.
     local missingText = not missing or db.showMissingText ~= false
     local named = addon.SwingNamesSeal(db, missing)
@@ -273,11 +287,36 @@ local function BindDurationText(button, view, db)
     return statusOptions
 end
 
+-- One slot per seal, each with a fill in that seal's color. Blizzard shows
+-- only the active seal's, so the color is right in combat, when the seal's
+-- name is secret. A container of its own, built the first time it is needed.
+local function CreateSealFills(stage, root)
+    local fills = {container = CreateFrame("AuraContainer", nil, stage, "CustomAuraContainerTemplate")}
+    local container = fills.container
+    container:SetEnabled(false)
+    container:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None)
+    container:SetPoint("TOPLEFT", root, "TOPLEFT")
+    container:SetUnit("player")
+    for _, seal in ipairs(addon.SealGroups) do
+        container:AddAuraSlot("SealFill" .. seal.key, "HELPFUL", {
+            candidateFilters = addon.NativeSealFilters(seal),
+            initializeFrame = function(button)
+                button:EnableMouse(false)
+                button:SetAllPoints(root)
+                local bar = CreateFrame("StatusBar", nil, button)
+                bar:EnableMouse(false)
+                fills[#fills + 1] = {seal = seal, button = button, bar = bar}
+            end,
+        })
+    end
+    return fills
+end
+
 function addon.CreateNativeDisplay(root, db, message)
     if not CustomAuraContainerAuraProcessingPolicy or not AuraContainerSortMethod
         or not AuraContainerSortDirection then return nil end
     if InCombatLockdown and InCombatLockdown() then return nil end
-    local native = setmetatable({root = root}, {__index = methods})
+    local native = setmetatable({root = root, message = message}, {__index = methods})
     local ok, problem = pcall(function()
         native.stage = CreateFrame("Frame", nil, root)
         native.stage:SetAllPoints(root)
@@ -385,6 +424,45 @@ function methods:StyleSealBox()
     self.sealBox.frame:SetShown(addon.StyleSealBoxIcon(self.sealBox, self.root, self.db))
 end
 
+-- Whether each seal's colored fill shows, building them the first time.
+-- Without them the bar keeps its own color, so a failure only drops them.
+function methods:SealFillsShown(db)
+    if not addon.SealColorsShown(db) then return false end
+    if not self.fills and not self.fillsFailed then
+        local ok, fills = pcall(CreateSealFills, self.stage, self.root)
+        if ok then self.fills = fills
+        else
+            self.fillsFailed = true
+            self.message("Seal colors unavailable; the swing bar keeps its own color.")
+        end
+    end
+    return self.fills ~= nil
+end
+
+-- Each seal's colored fill over the swing bar, bound like the bar.
+function methods:StyleSealFills(db, barOptions, shown)
+    local fills = self.fills
+    if not fills then return end
+    fills.container:SetEnabled(false)
+    if shown then
+        local left, width, height = addon.SwingBarArea(db)
+        for _, fill in ipairs(fills) do
+            local bar = fill.bar
+            bar:SetFrameLevel(self.present.barLevel)
+            bar:SetSize(width, height)
+            bar:ClearAllPoints()
+            bar:SetPoint("TOPLEFT", self.root, "TOPLEFT", left, -addon.SwingInsetY)
+            bar:SetStatusBarTexture(FillTexture(db))
+            addon.ColorSealFill(bar, db, fill.seal)
+            fill.button:SetDurationBar(bar, barOptions)
+        end
+    end
+    -- Disabling alone leaves a fill already on screen, frozen; like the Echo
+    -- sets, the container is hidden too.
+    fills.container:SetShown(shown)
+    fills.container:SetEnabled(shown)
+end
+
 function methods:Apply(db)
     if InCombatLockdown and InCombatLockdown() then return false end
     self.db = db
@@ -392,8 +470,9 @@ function methods:Apply(db)
     self.presence:SetEnabled(false)
     local iconSize = IconSize(db)
     local width, height = Dimensions(db, iconSize)
-    Style(self.present, db, false, iconSize)
-    Style(self.missing, db, true, iconSize)
+    local colored = self:SealFillsShown(db)
+    Style(self.present, db, false, iconSize, colored)
+    Style(self.missing, db, true, iconSize, colored)
     self.button:SetIcon(self.present.icon)
     self.button:SetDurationCooldown(self.present.cooldown)
     local barOptions = {}
@@ -401,6 +480,7 @@ function methods:Apply(db)
         barOptions.direction = Enum.StatusBarTimerDirection.RemainingTime
     end
     self.button:SetDurationBar(self.present.bar, barOptions)
+    self:StyleSealFills(db, barOptions, colored)
     -- The swing timer bar shows its own fixed label unless the seal's name replaces it.
     if addon.SwingNamesSeal(db) or addon.ShowsPart(db, "showSealName") and db.displayStyle ~= "swing"
         and not addon.EchoReplacesName(db) then self.button:SetSpellName(self.present.name)
