@@ -376,19 +376,31 @@ function addon.SealBarRGB(db, seal)
     if choice and choice.rgb then return unpack(choice.rgb) end
 end
 
--- The seal group of a readable aura name, by its base spell's name.
-local sealsByName = {}
-function addon.SealGroupForName(name)
-    if not addon.IsReadable(name) or type(name) ~= "string" then return nil end
-    if sealsByName[name] then return sealsByName[name] end
-    if not (C_Spell and C_Spell.GetSpellName) then return nil end
+-- The seal group of a readable aura name, by the names of all its ranks (a
+-- rank can be named unlike its base spell). The tracker's aura names are the
+-- names it queried, built the same way, so they stay readable in combat.
+-- Built once every rank's name has been read; a name matching no seal is then
+-- remembered as a miss, so renders do not look it up again.
+local sealsByName, sealsByNameComplete = {}, false
+local function BuildSealsByName()
+    if not (C_Spell and C_Spell.GetSpellName) then return end
+    local complete = true
     for _, seal in ipairs(addon.SealGroups) do
-        local base = C_Spell.GetSpellName(seal.base)
-        if addon.IsReadable(base) and base == name then
-            sealsByName[name] = seal
-            return seal
+        for _, spellID in ipairs(seal.ids) do
+            local name = C_Spell.GetSpellName(spellID)
+            if not addon.IsReadable(name) then complete = false
+            elseif type(name) == "string" and sealsByName[name] == nil then sealsByName[name] = seal end
         end
     end
+    sealsByNameComplete = complete
+end
+
+function addon.SealGroupForName(name)
+    if not addon.IsReadable(name) or type(name) ~= "string" then return nil end
+    if sealsByName[name] == nil and not sealsByNameComplete then BuildSealsByName() end
+    local seal = sealsByName[name]
+    if seal == nil and sealsByNameComplete then sealsByName[name] = false end
+    return seal or nil
 end
 
 -- Colors a fill for its seal, or in the layout's active color; alpha 0

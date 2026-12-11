@@ -6,6 +6,7 @@ local counterText, trackerShown, cooldownShown, barValue
 -- Hiding the tracker stops its animations in the client, so hides are counted.
 local trackerHides = 0
 local smallTexts, smallStrings = {}, {}
+local trimmedTextures = {}
 local widget = {}
 setmetatable(widget, {__index = function(_, name)
     if name == "CreateAnimationGroup" or name == "CreateAnimation"
@@ -47,7 +48,13 @@ setmetatable(widget, {__index = function(_, name)
         end
     end
     if name == "CreateTexture" then
-        return function() return widget end
+        -- Each texture records its coordinates; the rest is the shared stub.
+        return function()
+            local texture = setmetatable({SetTexCoord = function(self, ...) self.texCoord = {...} end},
+                {__index = widget})
+            trimmedTextures[#trimmedTextures + 1] = texture
+            return texture
+        end
     end
     return function() end
 end})
@@ -142,6 +149,18 @@ assert(smallTexts["Seal 20154"], "Other layouts show the seal name")
 smallTexts = {}
 -- Choosing the swing layout is when Blizzard's swing bar fonts are read;
 -- without its bar the player is told it will be read later.
+-- The seal icon is trimmed on the swing bar, as on the native display, and
+-- drawn whole again on other layouts. Other art (Echo emblems) may be
+-- trimmed on every layout, so only the textures the layout changes count.
+local function Trimmed()
+    local textures = {}
+    for _, texture in ipairs(trimmedTextures) do
+        local coords = rawget(texture, "texCoord")
+        if coords and coords[1] == 0.08 and coords[4] == 0.92 then textures[texture] = true end
+    end
+    return textures
+end
+local trimmedOnBar = Trimmed()
 local swingChat = {}
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, text) swingChat[#swingChat + 1] = text end}
 SlashCmdList.PALLYSEALCOOLDOWNS("style swing")
@@ -149,6 +168,11 @@ assert(PallySealCooldownsDB.displayStyle == "swing")
 DEFAULT_CHAT_FRAME = widget
 assert(#swingChat == 1 and swingChat[1]:find("Couldn't read Blizzard's swing timer fonts", 1, true),
     "An unreadable Blizzard bar is reported when the swing layout is chosen")
+local swingTrimmed = {}
+for texture in pairs(Trimmed()) do
+    if not trimmedOnBar[texture] then swingTrimmed[#swingTrimmed + 1] = texture end
+end
+assert(#swingTrimmed == 1, "The swing bar trims the seal icon")
 scripts.OnUpdate(widget, 0.1)
 SlashCmdList.PALLYSEALCOOLDOWNS("lock")
 assert(#swingChat == 1, "Only choosing the layout reads, so other changes report nothing")
@@ -164,6 +188,8 @@ end
 assert(labelShown, "Seal Timer stays visible with Show seal name off")
 PallySealCooldownsDB.showSealName = true
 SlashCmdList.PALLYSEALCOOLDOWNS("style bar")
+assert(swingTrimmed[1].texCoord[1] == 0 and swingTrimmed[1].texCoord[4] == 1,
+    "Other layouts draw the whole icon")
 SlashCmdList.PALLYSEALCOOLDOWNS("style invalid")
 assert(PallySealCooldownsDB.displayStyle == "bar")
 SlashCmdList.PALLYSEALCOOLDOWNS("style icon")

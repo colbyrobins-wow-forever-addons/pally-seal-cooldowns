@@ -365,11 +365,27 @@ assert(fillTexture.desaturated == false and fillBar.color[2] == ownGreen and own
     "Bar's own color: a plain fill keeps its gold, untinted")
 addon.ColorSealFill(fillBar, colorDb, fury, 0)
 assert(fillBar.color[4] == 0, "Alpha passes through")
--- The fallback tracker finds a seal by its base spell's name.
+-- The fallback tracker finds a seal by the name of any of its ranks.
 assert(addon.SealGroupForName("Seal of Fury") == nil, "No spell names, no seal")
-C_Spell = {GetSpellName = function(id) return id == 20163 and "Seal of Fury" or "Other " .. id end}
+local lookups, secretID = 0, 20154
+issecretvalue = function(value) return value == "secret" end
+C_Spell = {GetSpellName = function(id)
+    lookups = lookups + 1
+    if id == secretID then return "secret" end
+    return id == 20163 and "Seal of Fury" or "Rank " .. id
+end}
 assert(addon.SealGroupForName("Seal of Fury") == fury)
+assert(addon.SealGroupForName("Rank 1311649") == fury, "A rank named unlike its base spell is matched")
 assert(addon.SealGroupForName("Unknown") == nil and addon.SealGroupForName(nil) == nil)
-C_Spell = nil
+local before = lookups
+assert(addon.SealGroupForName("Unknown") == nil and lookups > before,
+    "While a rank's name is unreadable, a miss is looked up again")
+secretID = nil
+assert(addon.SealGroupForName("Unknown") == nil)
+before = lookups
+assert(addon.SealGroupForName("Unknown") == nil and lookups == before,
+    "Once every name is read, a miss is remembered")
+assert(addon.SealGroupForName("Rank 20154").key == "righteousness", "The rank read late is matched")
+C_Spell, issecretvalue = nil, nil
 assert(addon.SealGroupForName("Seal of Fury") == fury, "Found names are remembered")
 io.write("Appearance tests passed.\n")

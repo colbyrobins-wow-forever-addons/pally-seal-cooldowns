@@ -194,6 +194,8 @@ ApplyLayout = function()
     local swing = db.displayStyle == "swing"
     title:SetWordWrap(not swing)
     icon:SetAlpha(swing and not addon.SwingIconShown(db) and 0 or 1)
+    -- Trimmed on the swing bar, as on the native display.
+    if swing then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else icon:SetTexCoord(0, 1, 0, 1) end
     cooldown:SetAlpha(swing and 0 or 1)
     if swing then
         -- Swing timer bar: Blizzard_SwingTimer geometry; the icon is optional.

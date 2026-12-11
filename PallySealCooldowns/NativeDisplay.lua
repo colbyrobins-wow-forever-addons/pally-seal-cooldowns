@@ -517,7 +517,8 @@ function methods:Apply(db)
     end
     self.swingLine:SetFrameLevel(self.stage:GetFrameLevel() + 10)
     addon.StyleSwingLine(self.swingLine, self.root, db)
-    -- The glow surrounds the whole swing bar, which has no visible icon.
+    -- The glow surrounds the whole swing bar. A shown seal icon sits inside
+    -- the bar's frame, so the bar's glow covers it; it gets none of its own.
     local swing = db.displayStyle == "swing"
     local glowTarget, glowOut = swing and self.missing.frame or self.missing.icon, swing and 12 or 20
     self.glow:ClearAllPoints()

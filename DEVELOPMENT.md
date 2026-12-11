@@ -117,6 +117,24 @@ status. Entries from shipped releases are in `docs/development-history.md`.
   through combat, seal loss and recast, and relogging. The rest of the
   checklist above (seal icon, colors in combat, Bar counts down, textures)
   was not reported separately. Committed at the user's request.
+- Review nits, on base `82e5343`, uncommitted: the fallback tracker and the
+  settings sample now trim the swing bar's seal icon like the native bar, and
+  draw it whole on other layouts. The fallback tracker's seal color now
+  matches an aura by the name of any of its seal's ranks, not only the base
+  spell's, and remembers a name matching no seal once every rank's name has
+  been read, so renders stop looking it up. The tracker's aura names are the
+  names it queried, so they stay readable in combat; the reported in-combat
+  color loss could only come from a rank named unlike its base spell, which
+  this covers. Comment fix on the swing glow, which stays around the whole
+  bar with the icon shown. Full `scripts/check.sh` passes in Docker.
+- In game (user report): all ten review-nit cases passed. The settings sample
+  and live bar trim the icon alike, other layouts draw it whole, and the
+  placeholder is trimmed. The missing-seal glow surrounds the whole bar.
+  Seal colors are right per seal and after a seal switch in combat, the
+  sample shows Righteousness's color, and there are no errors or frame-rate
+  drops. The fallback tracker's color matching is covered only by local
+  tests, since the native display is always available in normal play.
+  Committed at the user's request.
 
 ### 2026-12-08: Junction restored (test session)
 
