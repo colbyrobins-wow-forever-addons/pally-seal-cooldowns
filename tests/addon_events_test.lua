@@ -176,6 +176,22 @@ assert(#swingTrimmed == 1, "The swing bar trims the seal icon")
 scripts.OnUpdate(widget, 0.1)
 SlashCmdList.PALLYSEALCOOLDOWNS("lock")
 assert(#swingChat == 1, "Only choosing the layout reads, so other changes report nothing")
+-- Fonts already remembered are kept, and choosing the layout again says
+-- nothing about an unreadable Blizzard bar.
+local savedFonts = PallySealCooldownsDB.blizzardSwingFonts
+savedFonts.label, savedFonts.timer = {"Fonts/Saved.ttf", 12, ""}, {"Fonts/Saved.ttf", 14, "OUTLINE"}
+SlashCmdList.PALLYSEALCOOLDOWNS("style bar")
+DEFAULT_CHAT_FRAME = {AddMessage = function(_, text) swingChat[#swingChat + 1] = text end}
+SlashCmdList.PALLYSEALCOOLDOWNS("style swing")
+DEFAULT_CHAT_FRAME = widget
+assert(#swingChat == 1 and savedFonts.label[2] == 12 and savedFonts.timer[2] == 14,
+    "Remembered fonts are kept, with no warning")
+savedFonts.label, savedFonts.timer = nil, nil
+SlashCmdList.PALLYSEALCOOLDOWNS("style bar")
+DEFAULT_CHAT_FRAME = {AddMessage = function() end}
+smallTexts = {}
+SlashCmdList.PALLYSEALCOOLDOWNS("style swing")
+DEFAULT_CHAT_FRAME = widget
 assert(counterText == "30.0", "Swing timer bar shows tenths")
 assert(smallTexts["Seal Timer"] and not smallTexts["Seal 20154"], "Swing bar label reads Seal Timer")
 -- Reported in game: Show seal name off hid the label.

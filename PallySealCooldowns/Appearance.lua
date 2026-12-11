@@ -379,20 +379,35 @@ end
 -- The seal group of a readable aura name, by the names of all its ranks (a
 -- rank can be named unlike its base spell). The tracker's aura names are the
 -- names it queried, built the same way, so they stay readable in combat.
--- Built once every rank's name has been read; a name matching no seal is then
--- remembered as a miss, so renders do not look it up again.
-local sealsByName, sealsByNameComplete = {}, false
+-- Complete once every rank's name has been read (a rank the client says does
+-- not exist counts as read); a name matching no seal is then remembered as a
+-- miss, so renders do not look it up again. While incomplete (names secret in
+-- combat, or spell data still loading), it is rebuilt at most once a second.
+-- New spell data clears it all; see ResetSealNames.
+local sealsByName, sealsByNameComplete, sealsByNameBuilt = {}, false, nil
 local function BuildSealsByName()
     if not (C_Spell and C_Spell.GetSpellName) then return end
+    local now = GetTime and GetTime() or 0
+    if sealsByNameBuilt and now - sealsByNameBuilt < 1 then return end
+    sealsByNameBuilt = now
     local complete = true
     for _, seal in ipairs(addon.SealGroups) do
         for _, spellID in ipairs(seal.ids) do
             local name = C_Spell.GetSpellName(spellID)
-            if not addon.IsReadable(name) then complete = false
-            elseif type(name) == "string" and sealsByName[name] == nil then sealsByName[name] = seal end
+            if name == nil then
+                if not (C_Spell.DoesSpellExist and C_Spell.DoesSpellExist(spellID) == false) then
+                    complete = false
+                end
+            elseif not addon.IsReadable(name) then complete = false
+            elseif type(name) == "string" and not sealsByName[name] then sealsByName[name] = seal end
         end
     end
     sealsByNameComplete = complete
+end
+
+-- Forgets every name and miss, for when the client's spell data changes.
+function addon.ResetSealNames()
+    sealsByName, sealsByNameComplete, sealsByNameBuilt = {}, false, nil
 end
 
 function addon.SealGroupForName(name)

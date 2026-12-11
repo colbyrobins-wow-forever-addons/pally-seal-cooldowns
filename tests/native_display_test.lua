@@ -470,7 +470,8 @@ assert(present.icon.width == 22 and present.icon.height == 22 and present.icon.p
 assert(present.icon.texCoord[1] == 0.08 and present.icon.texCoord[4] == 0.92, "Trimmed of its edge")
 assert(present.bar.width == 393 and present.bar.point[4] == 28 and missing.bar.point[4] == 28,
     "The fill starts after the icon")
-assert(addon.SwingLabelWidth(db) == labelWithout - 23, "The label gives the icon its room")
+-- The emblem stays centered on the fill, half the icon's room to the right.
+assert(addon.SwingLabelWidth(db) == labelWithout - 23 / 2, "The label gives the icon its room")
 assert(line.width == 393 and line.point[4] == 28, "The swing line runs over the fill only")
 assert(missing.icon.texture:find("SealOfMight", 1, true), "The placeholder icon shows without a seal")
 db.displayStyle = "icon"

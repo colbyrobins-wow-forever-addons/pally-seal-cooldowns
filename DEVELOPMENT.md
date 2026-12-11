@@ -66,6 +66,86 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-10: Custom sound files
+
+- Requested: load your own `.wav`; .wav files dropped into `Sounds/` were not
+  listed, because addons cannot list a folder, and the user reported the
+  bundled sounds were too quiet. (Measured: bundled sounds peak
+  at -4 to -15 dBFS, about -19 dBFS RMS, by `make_alert_sounds.py`'s caps.)
+- Every sound menu gains **Custom file** (after the built-ins, before
+  SharedMedia), with a **File path** box per alert shown only while it is
+  chosen. Paths are cleaned into the form the game plays: slashes, quotes, and
+  doubled backslashes are fixed, a full Windows path is cut to its Interface
+  part, and anything not a .wav/.ogg/.mp3 inside Interface (or containing
+  `..`) is refused with a chat explanation. **Test** saves a typed path first,
+  then says in chat whether the game played it. A missing file falls back to
+  the alert's default sound. Saved paths are re-checked on load. A hint under
+  **Audio channel** explains the folder and restart, shown while any alert
+  uses a custom file.
+- Uncommitted on base `7a2bf06`. Full `scripts/check.sh` passes in Docker;
+  tests in `tests/settings_test.lua`.
+- In game (user report): a generated test alert (`TestAlert.wav`, 16-bit mono
+  44.1 kHz, -1 dBFS peak) plays from both `Interface\MySounds\` and
+  `Interface\AddOns\MySounds\`, so `.wav` files outside `AddOns` work. The
+  first try failed only because the file was added while the client was
+  running; it was found after a full restart, as the hint says. Still
+  pending: a wrong path falling back to the default with the "couldn't play"
+  chat message, which depends on `PlaySoundFile` reporting false for a
+  missing file.
+- Requested: one custom file for several alerts. The four per-alert path
+  boxes are replaced by one **Custom sound file** box under **Audio
+  channel** (`customSoundPath`), shown while any alert uses **Custom file**;
+  every such alert plays it. The test build's per-alert paths are taken over
+  on load: the first usable one, in refresh, missing, 3 Echoes, unleash
+  order, becomes the shared path, and the old keys are removed.
+- Settings placement: the box appeared far below the alert that chose Custom
+  file, under the Unsealed Wrath heading. **Audio channel**, **Custom sound
+  file** (now always shown, so it can be set first), and the sound hints now
+  have a **Sounds** section of their own, after Unsealed Wrath and before
+  Style. Under each alert set to Custom file, a note names the file it plays
+  (or says none is set) and points to Sounds.
+- A **Test** button beside the path box (box narrowed to 270 px) saves a
+  typed path, then plays only the custom file, whether or not an alert uses
+  it, and says in chat whether the game found it. Unlike an alert's Test, a
+  missing file plays nothing else.
+- Requested: name the custom sound and list it first. A **Custom sound name**
+  box above the path (`customSoundName`; trimmed, `|` removed so it cannot
+  start text codes, 32 characters at most; empty means "Custom file"). Once a
+  valid path is set, the custom choice leads every sound menu under that
+  name; without one it stays after the built-ins, so players who never use it
+  see no change. Saving a name or path refreshes the menus and selectors, and
+  the note under an alert shows the name with the file. Full
+  `scripts/check.sh` passes in Docker. In game: pending.
+- Review fixes: leaving the path box with an unusable path (closing the
+  window, say) now says in chat why it was not saved, instead of dropping it
+  unseen; Enter then losing focus still says it once. The custom sound name is
+  cut at 32 characters rather than 32 bytes, so an accented letter is never
+  split. Full `scripts/check.sh` passes in Docker. In game: pending.
+- Second review fixes: a full path is now cut only at the Interface folder
+  right inside a game folder (`_forever_`, `_retail_`, and so on), so
+  `C:\Interface\WoW\_forever_\Interface\MySounds\a.wav` saves as
+  `Interface\MySounds\a.wav`, and a path like `Sound\Interface\x.ogg` is
+  refused instead of rewritten. The path box reapplies settings only when the
+  saved path changes (Enter, then the focus loss, ran it twice). A Test with
+  a refused path and none saved says only that it was refused, then plays
+  the default. Choosing a sound in a dropdown now goes through the alert's
+  Test, so picking Custom file with no file set says so in chat. Full
+  `scripts/check.sh` passes in Docker. In game: pending.
+- Requested: louder versions of the bundled sounds as separate choices, kept
+  alongside the originals. `scripts/make_loud_sounds.py` writes
+  `<Name>Loud.wav` for all 16 bundled sounds: it compresses the peaks (4:1),
+  raises the average to about -12 dBFS, and soft-limits peaks under -1 dBFS.
+  Measured: +7 to +11 dB RMS for the generated sounds and the gentle chime,
+  +3.5 dB for the cat meow (already the loudest). They follow Cat meow in
+  every sound menu as **Loud: <name>** (keys `<key>loud`); about 1.5 MB more
+  in the ZIP. `tests/test_loud_sounds.py` checks each copy's length, ceiling,
+  and gain. Full `scripts/check.sh` passes in Docker.
+- In game (2026-12-10, user report, after a client restart): **Loud: Bright
+  bell** plays and sounds fine. The other 15 loud sounds were not reported;
+  pending, especially Loud: Glass ping and Loud: Gentle chime.
+- Committed at the user's request, with the rest of this entry; the
+  in-game checks marked pending above stay pending.
+
 ### 2026-12-10: Swing bar seal icon and per-seal bar colors
 
 - Requested: the seal's icon on the swing timer bar, and a bar color for each
@@ -135,6 +215,19 @@ status. Entries from shipped releases are in `docs/development-history.md`.
   drops. The fallback tracker's color matching is covered only by local
   tests, since the native display is always available in normal play.
   Committed at the user's request.
+- Review fixes, on base `7a2bf06`, uncommitted: the fallback tracker's seal
+  name lookup counted a rank whose name had not loaded yet (nil) as read, so
+  a seal could lose its color until `/reload`. A nil name now keeps the
+  lookup incomplete unless the client says the spell does not exist; while
+  incomplete it rebuilds at most once a second instead of on every render;
+  and `SPELLS_CHANGED` clears it. Choosing the swing layout again no longer
+  replaces remembered swing fonts, and warns that they couldn't be read only
+  when one is still missing. With **Show seal icon** on, the Echo emblem is
+  centered on the fill instead of the whole bar, so it moves right by half
+  the icon's width. Full `scripts/check.sh` passes in Docker. In game:
+  pending (emblem position with the icon on; switching bar to swing with
+  fonts remembered, which should print nothing). Committed at the user's
+  request, before in-game testing.
 
 ### 2026-12-08: Junction restored (test session)
 

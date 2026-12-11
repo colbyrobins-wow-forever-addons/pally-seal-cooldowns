@@ -367,25 +367,60 @@ addon.ColorSealFill(fillBar, colorDb, fury, 0)
 assert(fillBar.color[4] == 0, "Alpha passes through")
 -- The fallback tracker finds a seal by the name of any of its ranks.
 assert(addon.SealGroupForName("Seal of Fury") == nil, "No spell names, no seal")
-local lookups, secretID = 0, 20154
+local lookups, secretID, unloadedID, now = 0, 20154, nil, 100
+GetTime = function() return now end
 issecretvalue = function(value) return value == "secret" end
 C_Spell = {GetSpellName = function(id)
     lookups = lookups + 1
     if id == secretID then return "secret" end
+    if id == unloadedID then return nil end
     return id == 20163 and "Seal of Fury" or "Rank " .. id
 end}
 assert(addon.SealGroupForName("Seal of Fury") == fury)
+now = now + 1
 assert(addon.SealGroupForName("Rank 1311649") == fury, "A rank named unlike its base spell is matched")
 assert(addon.SealGroupForName("Unknown") == nil and addon.SealGroupForName(nil) == nil)
 local before = lookups
+assert(addon.SealGroupForName("Unknown") == nil and lookups == before,
+    "While a rank's name is unreadable, rebuilds wait a second")
+now = now + 1
 assert(addon.SealGroupForName("Unknown") == nil and lookups > before,
     "While a rank's name is unreadable, a miss is looked up again")
-secretID = nil
+-- Spell data not loaded yet: a nil name keeps the lookup incomplete.
+secretID, unloadedID = nil, 20375
+now = now + 1
 assert(addon.SealGroupForName("Unknown") == nil)
 before = lookups
+now = now + 1
+assert(addon.SealGroupForName("Unknown") == nil and lookups > before,
+    "A rank whose name is not loaded keeps misses from being remembered")
+unloadedID = nil
+now = now + 1
+assert(addon.SealGroupForName("Unknown") == nil, "Once the rank loads, the lookup completes")
+before = lookups
+now = now + 1
 assert(addon.SealGroupForName("Unknown") == nil and lookups == before,
     "Once every name is read, a miss is remembered")
 assert(addon.SealGroupForName("Rank 20154").key == "righteousness", "The rank read late is matched")
-C_Spell, issecretvalue = nil, nil
+-- A rank the client says does not exist counts as read.
+addon.ResetSealNames()
+unloadedID = 20375
+C_Spell.DoesSpellExist = function(id) return id ~= unloadedID end
+now = now + 1
+assert(addon.SealGroupForName("Unknown") == nil)
+before = lookups
+now = now + 1
+assert(addon.SealGroupForName("Unknown") == nil and lookups == before,
+    "A rank missing from the client does not keep the lookup incomplete")
+-- New spell data forgets remembered misses.
+assert(addon.SealGroupForName("Seal of Late") == nil)
+C_Spell.GetSpellName = function(id)
+    return id == 20375 and "Seal of Late" or id == 20163 and "Seal of Fury" or "Rank " .. id
+end
+unloadedID = nil
+addon.ResetSealNames()
+assert(addon.SealGroupForName("Seal of Late") ~= nil, "After a reset, a former miss is looked up again")
+assert(addon.SealGroupForName("Seal of Fury") == fury)
+C_Spell, issecretvalue, GetTime = nil, nil, nil
 assert(addon.SealGroupForName("Seal of Fury") == fury, "Found names are remembered")
 io.write("Appearance tests passed.\n")

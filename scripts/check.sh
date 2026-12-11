@@ -16,7 +16,7 @@ for test in tests/*_test.lua; do
 done
 
 echo "== Python tests"
-python3 -m unittest tests.test_export_diagnostics
+python3 -m unittest tests.test_export_diagnostics tests.test_loud_sounds
 
 echo "== TOC files"
 grep -vE '^[[:space:]]*(#|$)' "$addon/$addon.toc" | tr -d '\r' |

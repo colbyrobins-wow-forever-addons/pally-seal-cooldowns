@@ -184,7 +184,7 @@ local counts = {}
 for _, widget in ipairs(widgets) do
     counts[widget.kind] = (counts[widget.kind] or 0) + 1
 end
-assert(counts.EditBox == counts.Slider, "Every slider has a value box")
+assert(counts.EditBox == counts.Slider + 2, "Every slider has a value box, plus the custom file's name and path")
 assert(counts.CheckButton == 23 and counts.Slider == 10, "No controls are lost")
 assert(counts.ScrollFrame == 1, "All settings share one scrolling page")
 
@@ -418,7 +418,18 @@ for _, choice in ipairs(addon.SoundChoices) do
         bundled = bundled + 1
     end
 end
-assert(bundled == 16, "Gentle chime, fourteen generated sounds, and cat meow are bundled")
+assert(bundled == 32, "Gentle chime, fourteen generated sounds, and cat meow are bundled, each also loud")
+-- Each bundled sound has a loud copy, listed as its own choice.
+local byKey = {}
+for _, choice in ipairs(addon.SoundChoices) do byKey[choice.key] = choice end
+for _, choice in ipairs(addon.SoundChoices) do
+    if choice.file and not choice.key:find("loud$") then
+        local loud = byKey[choice.key .. "loud"]
+        assert(loud and loud.label == "Loud: " .. choice.label
+            and loud.file == (choice.file:gsub("%.wav$", "Loud.wav")), "Loud copy of " .. choice.key)
+    end
+end
+assert(addon.IsValidSoundChoice("bellloud"), "A loud choice is kept on load")
 -- Added built-in sounds: bundled cat meow and extra game sounds.
 PlaySoundFile = function(path, channel)
     filePlayed = path
@@ -428,6 +439,11 @@ db.soundChannel = "Master"
 db.soundChoice = "meow"
 addon.PlayWarning(db)
 assert(filePlayed == "Interface\\AddOns\\PallySealCooldowns\\Sounds\\CatMeow.wav", "Cat meow uses bundled audio")
+local missingBefore = db.missingSoundChoice
+db.missingSoundChoice = "bellloud"
+addon.PlayWarning(db, "missing")
+assert(filePlayed == "Interface\\AddOns\\PallySealCooldowns\\Sounds\\BrightBellLoud.wav", "Loud sounds play their file")
+db.missingSoundChoice = missingBefore
 SOUNDKIT.READY_CHECK, SOUNDKIT.ALARM_CLOCK_WARNING_3 = 8, 9
 PlaySound = function(kit) playedKit = kit end
 for choice, kit in pairs({readycheck = 8, alarm = 9}) do
@@ -466,8 +482,9 @@ LibStub = function(name, silent)
     }
 end
 local options = addon.SoundOptions()
-assert(#options == #addon.SoundChoices + 1 and options[#options].key == "media:Kitty",
-    "Installed SharedMedia sounds are listed after built-ins without None")
+assert(#options == #addon.SoundChoices + 2 and options[#options].key == "media:Kitty"
+    and options[#options - 1].key == "custom",
+    "Built-ins, then a custom file, then SharedMedia sounds without None")
 assert(not addon.IsValidSoundChoice("media:None") and addon.IsValidSoundChoice("media:Kitty"),
     "SharedMedia's silent None sound is never a valid alert choice")
 db.soundChoice = options[#options - 1].key
@@ -496,6 +513,241 @@ addon.PlayWarning(db, "missing")
 assert(filePlayed == nil and playedKit == SOUNDKIT.RAID_WARNING,
     "Removed SharedMedia missing-seal sound falls back to raid warning")
 LibStub = nil
+-- A custom file: addons cannot browse files, so the player types a path,
+-- which is cleaned into the form the game plays.
+for typed, expected in pairs({
+    ["Interface\\MySounds\\alert.wav"] = "Interface\\MySounds\\alert.wav",
+    ["  interface/MySounds/Alert.OGG  "] = "Interface\\MySounds\\Alert.OGG",
+    ['"C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Interface\\MySounds\\a.mp3"']
+        = "Interface\\MySounds\\a.mp3",
+    ["Interface\\\\MySounds\\\\alert.wav"] = "Interface\\MySounds\\alert.wav",
+    ["Interface\\MySounds\\alert.txt"] = false,
+    ["C:\\Users\\me\\Desktop\\alert.wav"] = false,
+    ["MyInterface\\alert.wav"] = false,
+    ["Interface\\..\\WTF\\alert.wav"] = false,
+    ["Interface\\MySounds\\alert"] = false,
+    -- A full path is cut only at the Interface folder inside the game folder.
+    ["C:\\Interface\\WoW\\_forever_\\Interface\\MySounds\\a.wav"] = "Interface\\MySounds\\a.wav",
+    ["D:/Games/_retail_/Interface/AddOns/Pack/a.ogg"] = "Interface\\AddOns\\Pack\\a.ogg",
+    ["\\Interface\\MySounds\\alert.wav"] = "Interface\\MySounds\\alert.wav",
+    ["Sound\\Interface\\RaidWarning.ogg"] = false,
+    ["C:\\Interface\\MySounds\\a.wav"] = false,
+}) do
+    assert(addon.NormalizeSoundPath(typed) == (expected or nil), "Path " .. typed)
+end
+assert(addon.NormalizeSoundPath(nil) == nil and addon.NormalizeSoundPath(5) == nil)
+assert(addon.IsValidSoundChoice("custom"), "A custom file is a valid choice")
+-- One custom file is shared by every alert that chooses it. A test build's
+-- per-alert paths hand over the first usable one, in alert order.
+local paths = {customSoundPath = "Desktop\\x.wav", soundCustomPath = "Desktop\\b.wav",
+    missingSoundCustomPath = "interface/MySounds/a.wav", echoMaxSoundCustomPath = "Interface\\Other\\c.wav",
+    echoUnleashSoundCustomPath = 7}
+addon.NormalizeCustomSoundPaths(paths)
+assert(paths.customSoundPath == "Interface\\MySounds\\a.wav" and paths.soundCustomPath == nil
+    and paths.missingSoundCustomPath == nil and paths.echoMaxSoundCustomPath == nil
+    and paths.echoUnleashSoundCustomPath == nil, "The first usable per-alert path becomes the shared one")
+local kept = {customSoundPath = "Interface\\Mine\\k.ogg", soundCustomPath = "Interface\\Old\\o.wav"}
+addon.NormalizeCustomSoundPaths(kept)
+assert(kept.customSoundPath == "Interface\\Mine\\k.ogg" and kept.soundCustomPath == nil,
+    "A saved shared path wins over old per-alert ones")
+local customFiles = {}
+PlaySoundFile = function(path)
+    filePlayed = path
+    return customFiles[path] == true
+end
+customFiles["Interface\\AddOns\\PallySealCooldowns\\Sounds\\RefreshChime.wav"] = true
+customFiles["Interface\\MySounds\\alert.wav"] = true
+db.soundChoice, db.customSoundPath, db.soundChannel = "custom", "Interface\\MySounds\\alert.wav", "Dialog"
+assert(addon.PlayWarning(db) == true and filePlayed == "Interface\\MySounds\\alert.wav",
+    "A custom file plays its path")
+db.echoMaxSoundChoice, filePlayed = "custom", nil
+assert(addon.PlayWarning(db, "echoMax") == true and filePlayed == "Interface\\MySounds\\alert.wav",
+    "Every alert set to Custom file plays the same file")
+db.echoMaxSoundChoice = "shimmer"
+db.customSoundPath = "Interface\\MySounds\\missing.wav"
+assert(addon.PlayWarning(db) == false and filePlayed:find("RefreshChime.wav", 1, true),
+    "A custom file the game cannot find falls back to the alert's default")
+db.customSoundPath = nil
+assert(addon.PlayWarning(db) == false and filePlayed:find("RefreshChime.wav", 1, true),
+    "A custom choice without a path falls back to the alert's default")
+-- Test says in chat whether the custom file played, since a failure plays the default.
+local said = {}
+local function Said(text) said[#said + 1] = text end
+db.customSoundPath = "Interface\\MySounds\\alert.wav"
+addon.TestWarning(db, "refresh", Said)
+assert(said[1] == "Playing Interface\\MySounds\\alert.wav.")
+db.customSoundPath = "Interface\\MySounds\\missing.wav"
+addon.TestWarning(db, "refresh", Said)
+assert(said[2]:find("couldn't play Interface\\MySounds\\missing.wav", 1, true)
+    and said[2]:find("restart the game", 1, true))
+db.customSoundPath = nil
+addon.TestWarning(db, "refresh", Said)
+assert(said[3]:find("Type the custom sound's path first", 1, true))
+db.soundChoice = "chime"
+addon.TestWarning(db, "refresh", Said)
+assert(#said == 3, "Built-in sounds say nothing")
+-- One path box in the Sounds section, always shown so the file can be set
+-- first; a note under each alert using it names the file and points there.
+local pathBoxes = {}
+for _, widget in ipairs(widgets) do
+    if widget.kind == "EditBox" and widget.point and widget.point[2].value == "Custom sound file:" then
+        pathBoxes[#pathBoxes + 1] = widget
+    end
+end
+assert(#pathBoxes == 1, "One shared path box")
+local pathBox = pathBoxes[1]
+local chat = {}
+DEFAULT_CHAT_FRAME = {AddMessage = function(_, text) chat[#chat + 1] = text end}
+local function Note(prefix)
+    for _, widget in ipairs(widgets) do
+        if widget.kind == "Region" and widget.shown and type(widget.value) == "string"
+            and widget.value:sub(1, #prefix) == prefix then return widget end
+    end
+end
+db.soundChoice, db.missingSoundChoice = "chime", "whisper"
+panel:Synchronize()
+assert(pathBox.shown and pathBox.value == "", "Shown before any alert uses it; no path yet")
+assert(not Note("No custom sound file") and not Note("Plays "), "No note while no alert uses the file")
+assert(HeadingTop("Sounds") < HeadingTop("Unsealed Wrath") and HeadingTop("Sounds") > HeadingTop("Style")
+    and pathBox.point[2].point[5] < HeadingTop("Sounds"),
+    "Shared sound settings get their own section, after the alerts and before Style")
+db.missingSoundChoice = "custom"
+panel:Synchronize()
+local missingNote = Note("No custom sound file yet")
+assert(missingNote and missingNote.value:find("under Sounds below", 1, true),
+    "The alert says where to set the file")
+pathBox:SetText("interface/MySounds/alert.wav")
+pathBox.scripts.OnEnterPressed(pathBox)
+assert(db.customSoundPath == "Interface\\MySounds\\alert.wav"
+    and pathBox.value == "Interface\\MySounds\\alert.wav", "Enter saves the path in played form")
+assert(Note("Plays alert.wav; change it under"), "The note names the file it plays")
+pathBox:SetText("C:\\Users\\me\\Desktop\\alert.wav")
+pathBox.scripts.OnEnterPressed(pathBox)
+assert(db.customSoundPath == "Interface\\MySounds\\alert.wav"
+    and pathBox.value == "Interface\\MySounds\\alert.wav" and #chat == 1
+    and chat[1]:find("inside the game's Interface folder", 1, true), "An unusable path is refused and explained")
+pathBox:SetText("Interface\\Other\\x.ogg")
+pathBox.scripts.OnEscapePressed(pathBox)
+assert(pathBox.value == "Interface\\MySounds\\alert.wav", "Escape puts the saved path back")
+pathBox:SetText("Interface\\Typed\\new.wav")
+customFiles["Interface\\Typed\\new.wav"] = true
+missingPreview.scripts.OnClick()
+assert(db.customSoundPath == "Interface\\Typed\\new.wav" and filePlayed == "Interface\\Typed\\new.wav"
+    and chat[#chat]:find("Playing Interface\\Typed\\new.wav.", 1, true), "Test saves a typed path first")
+-- A Test beside the box plays only the custom file, even with no alert using it.
+local pathTest
+for _, widget in ipairs(widgets) do
+    if widget.kind == "Button" and widget.value == "Test" and widget.point and widget.point[2] == pathBox then
+        pathTest = widget
+    end
+end
+assert(pathTest and pathTest.shown, "The path box has its own Test")
+db.missingSoundChoice, filePlayed = "whisper", nil
+local chatBefore = #chat
+pathTest.scripts.OnClick()
+assert(filePlayed == "Interface\\Typed\\new.wav" and chat[#chat]:find("Playing Interface\\Typed\\new.wav.", 1, true)
+    and #chat == chatBefore + 1, "Test plays the custom file with no alert using it")
+pathBox:SetText("Interface\\Typed\\gone.ogg")
+pathTest.scripts.OnClick()
+assert(db.customSoundPath == "Interface\\Typed\\gone.ogg" and filePlayed == "Interface\\Typed\\gone.ogg"
+    and chat[#chat]:find("couldn't play Interface\\Typed\\gone.ogg", 1, true)
+    and not chat[#chat]:find("default", 1, true), "Test saves a typed path, and a missing file plays nothing else")
+pathBox:SetText("Desktop\\nope.wav")
+filePlayed = nil
+pathTest.scripts.OnClick()
+assert(filePlayed == "Interface\\Typed\\gone.ogg" and db.customSoundPath == "Interface\\Typed\\gone.ogg"
+    and chat[#chat - 1]:find("inside the game's Interface folder", 1, true),
+    "An unusable typed path is refused, and the saved file is tested")
+-- Leaving the box with an unusable path (closing the window, say) says why it
+-- was not saved, once, rather than dropping it unseen.
+chatBefore = #chat
+pathBox:SetText("C:\\Users\\me\\Desktop\\left.wav")
+pathBox.scripts.OnEditFocusLost(pathBox)
+assert(db.customSoundPath == "Interface\\Typed\\gone.ogg" and pathBox.value == "Interface\\Typed\\gone.ogg"
+    and #chat == chatBefore + 1 and chat[#chat]:find("inside the game's Interface folder", 1, true),
+    "Leaving the box reports a refused path")
+pathBox:SetText("Desktop\\again.wav")
+pathBox.scripts.OnEnterPressed(pathBox)
+pathBox.scripts.OnEditFocusLost(pathBox)
+assert(#chat == chatBefore + 2, "Enter then losing focus reports a refused path once")
+db.missingSoundChoice = "custom"
+pathBox:SetText("   ")
+pathBox.scripts.OnEditFocusLost(pathBox)
+assert(db.customSoundPath == nil, "Clearing the box clears the path")
+pathTest.scripts.OnClick()
+assert(chat[#chat]:find("Type the custom sound's path first", 1, true), "Test without a path says what to do")
+-- A refused path with none saved: the refusal is the only message.
+pathBox:SetText("C:\\foo.txt")
+chatBefore = #chat
+missingPreview.scripts.OnClick()
+assert(#chat == chatBefore + 1 and chat[#chat]:find("inside the game's Interface folder", 1, true),
+    "An alert's Test with a refused path says only that it was refused")
+pathBox:SetText("C:\\foo.txt")
+pathTest.scripts.OnClick()
+assert(#chat == chatBefore + 2 and chat[#chat]:find("inside the game's Interface folder", 1, true),
+    "The path's Test with a refused path says only that it was refused")
+-- Only a new path reapplies the settings.
+pathBox:SetText("Interface\\MySounds\\once.wav")
+local appliesBefore = applied
+pathBox.scripts.OnEnterPressed(pathBox)
+pathBox.scripts.OnEditFocusLost(pathBox)
+assert(db.customSoundPath == "Interface\\MySounds\\once.wav" and applied == appliesBefore + 1,
+    "A new path applies once")
+pathBox:SetText("interface/MySounds/once.wav")
+pathBox.scripts.OnEnterPressed(pathBox)
+pathBox.scripts.OnEditFocusLost(pathBox)
+pathBox.scripts.OnEscapePressed(pathBox)
+assert(applied == appliesBefore + 1, "The same path, or none typed, applies nothing")
+pathBox:SetText("")
+pathBox.scripts.OnEditFocusLost(pathBox)
+-- The player names the custom file; once a file is set it leads every sound
+-- menu under that name. Until then "Custom file" follows the built-ins.
+assert(addon.CleanSoundName("  My   loud |cffff0000alert  ") == "My loud cffff0000alert")
+assert(addon.CleanSoundName("   ") == nil and addon.CleanSoundName(nil) == nil)
+assert(#addon.CleanSoundName(string.rep("a", 50)) == 32, "Names fit a menu")
+-- Cut by characters, never mid-letter: "é" is two bytes.
+assert(addon.CleanSoundName(string.rep("\195\169", 40)) == string.rep("\195\169", 32),
+    "A long accented name keeps 32 whole letters")
+assert(addon.CleanSoundName(string.rep("a", 31) .. "\195\169\195\169") == string.rep("a", 31) .. "\195\169",
+    "A two-byte letter at the limit is kept whole")
+local nameBox
+for _, widget in ipairs(widgets) do
+    if widget.kind == "EditBox" and widget.point and widget.point[2].value == "Custom sound name:" then
+        nameBox = widget
+    end
+end
+assert(nameBox and nameBox.shown and nameBox.value == "", "A name box, empty at first")
+assert(nameBox.point[2].point[5] > pathBox.point[2].point[5], "The name comes above the path")
+local function SoundMenu() return addon.SoundOptions() end
+assert(SoundMenu()[1].key ~= "custom" and SoundMenu()[#SoundMenu()].label == "Custom file",
+    "Without a file, Custom file follows the built-ins")
+nameBox:SetText("  My loud alert ")
+nameBox.scripts.OnEnterPressed(nameBox)
+assert(db.customSoundName == "My loud alert" and nameBox.value == "My loud alert", "Enter saves the name")
+assert(SoundMenu()[#SoundMenu()].label == "My loud alert", "The name shows even before a file is set")
+pathBox:SetText("Interface\\MySounds\\alert.wav")
+pathBox.scripts.OnEnterPressed(pathBox)
+local menu = SoundMenu()
+assert(menu[1].key == "custom" and menu[1].label == "My loud alert" and #menu == #addon.SoundChoices + 1,
+    "A set file leads the list under its name, listed once")
+db.soundChoice = "custom"
+panel:Synchronize()
+assert(soundButton.value == "Refresh sound: My loud alert  >", "The selector shows the name")
+assert(Note("Plays My loud alert (alert.wav); change it under"), "The note gives the name and the file")
+nameBox:SetText("")
+nameBox.scripts.OnEditFocusLost(nameBox)
+assert(db.customSoundName == nil and SoundMenu()[1].label == "Custom file", "An empty name goes back to Custom file")
+nameBox:SetText("Kept")
+nameBox.scripts.OnEscapePressed(nameBox)
+assert(db.customSoundName == nil and nameBox.value == "", "Escape keeps the saved name")
+local named = {customSoundName = " Bell |r ", customSoundPath = "interface/x/b.ogg"}
+addon.NormalizeCustomSoundPaths(named)
+assert(named.customSoundName == "Bell r" and addon.SoundOptions()[1].label == "Bell r",
+    "Saved names are cleaned on load")
+db.soundChoice, db.customSoundPath, db.customSoundName = "chime", nil, nil
+addon.UpdateCustomSoundChoice(db)
+DEFAULT_CHAT_FRAME = nil
+db.soundChoice, db.missingSoundChoice, db.soundChannel = "chime", "whisper", "Master"
 local fontButton = Find("Button", "Font: ")
 fontButton.scripts.OnClick()
 assert(db.font == "arial", "Font choice applies immediately")
@@ -1040,7 +1292,8 @@ for _, label in ipairs({"Layout: ", "Bar texture: ", "Snap position: ", "Refresh
 end
 local soundDrop = Find("DropdownButton", "Refresh sound: ")
 local soundRadios, scroll = Menu(soundDrop)
-assert(scroll and #soundRadios == #addon.SoundChoices, "Sound list scrolls when long")
+assert(scroll and #soundRadios == #addon.SoundChoices + 1 and soundRadios[#soundRadios].value == "custom",
+    "Sound list scrolls when long and ends with a custom file")
 assert(Selected(soundRadios).value == "raid")
 local played = {}
 PlaySoundFile = function(path) played[#played + 1] = path return true end
@@ -1061,6 +1314,16 @@ assert(ddb.echoUnleashSoundChoice == "glass" and ddb.echoMaxSoundChoice == "bell
 table.remove(played); table.remove(played)
 Choose(Find("DropdownButton", "Font: "), "arial")
 assert(ddb.font == "arial" and #played == 2, "Non-sound choices apply silently")
+-- Choosing Custom file with no file set says so in chat, as its Test does.
+local ddChat, chatFrame = {}, DEFAULT_CHAT_FRAME
+DEFAULT_CHAT_FRAME = {AddMessage = function(_, text) ddChat[#ddChat + 1] = text end}
+Choose(Find("DropdownButton", "Missing sound: "), "custom")
+assert(ddb.missingSoundChoice == "custom" and #ddChat == 1
+    and ddChat[1]:find("Type the custom sound's path first", 1, true), "Choosing Custom file without a file says so")
+Choose(Find("DropdownButton", "Missing sound: "), "chime")
+assert(#ddChat == 1, "Built-in choices say nothing")
+DEFAULT_CHAT_FRAME = chatFrame
+table.remove(played); table.remove(played)
 -- Arrows beside each dropdown step through its list, wrap, and preview.
 local function DropArrows(dropdown)
     local found = {}

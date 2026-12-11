@@ -53,8 +53,10 @@ function addon.EchoLayout(db)
     end
     local x, y, barWidth, scale
     if db.displayStyle == "swing" then
+        -- Centered on the fill, which starts after the seal icon when shown.
         local width, height = addon.SwingSize(db)
-        x, y, barWidth, scale = width / 2, -height / 2, width, height / 30
+        local left, fillWidth = addon.SwingBarArea(db)
+        x, y, barWidth, scale = left + fillWidth / 2, -height / 2, width, height / 30
     else
         x, y, barWidth, scale = 32 + db.barWidth / 2, -15, db.barWidth, 25 / 30
     end

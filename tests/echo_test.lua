@@ -67,6 +67,13 @@ db.displayStyle = "swing"
 -- The swing label stops short of the emblem.
 db.displayStyle, db.swingWidth, db.swingHeight = "swing", 426, 30
 assert(addon.SwingLabelWidth(db) == 213 - 64 - 5 - 12)
+-- With the seal icon shown, the emblem centers on the fill after it.
+db.swingIcon = true
+local fillLeft, fillWidth = addon.SwingBarArea(db)
+assert(fillLeft > addon.SwingInsetX and addon.EchoLayout(db).x == fillLeft + fillWidth / 2,
+    "With the seal icon, the emblem centers on the fill")
+db.swingIcon = nil
+assert(addon.EchoLayout(db).x == 213, "Without it, on the bar")
 db.echoEmblem = "none"
 assert(addon.SwingLabelWidth(db) == 426 - 65)
 db.echoEmblem = "crest"

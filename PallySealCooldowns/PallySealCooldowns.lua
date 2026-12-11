@@ -692,8 +692,10 @@ local function ApplySettings()
         appliedStyle = db.displayStyle
         -- Choosing the swing layout is when Blizzard's swing bar fonts are
         -- read; a font it misses (or all, in combat) is read at a later redraw.
-        addon.SwingFontsPending = appliedStyle == "swing"
-        if appliedStyle == "swing" and not addon.ReadSwingFonts() then
+        -- Fonts already remembered are kept: Blizzard's texts change while
+        -- its timer runs, so a later read can be worse.
+        addon.SwingFontsPending = appliedStyle == "swing" and not addon.SwingFontsComplete()
+        if appliedStyle == "swing" and not addon.ReadSwingFonts(true) and not addon.SwingFontsComplete() then
             Message("Couldn't read Blizzard's swing timer fonts yet. They're read once its swing timer "
                 .. "shows out of combat; turn it on in Edit Mode if it's hidden.")
         end
@@ -837,6 +839,7 @@ frame:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
         for alert, key in pairs(addon.SoundChoiceKeys) do
             if not addon.IsValidSoundChoice(db[key]) then db[key] = addon.SoundDefaults[alert] end
         end
+        addon.NormalizeCustomSoundPaths(db)
         if db.soundChannel ~= "Master" and db.soundChannel ~= "SFX"
             and db.soundChannel ~= "Dialog" then db.soundChannel = "Master" end
         if type(db.minimapAngle) ~= "number" or db.minimapAngle ~= db.minimapAngle
@@ -964,6 +967,7 @@ frame:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
         ApplyPosition()
     elseif event == "SPELLS_CHANGED" then
         BuildSealNames()
+        addon.ResetSealNames()
         ScanAuras()
     elseif event ~= "UNIT_AURA" or unit == "player" then
         ScanAuras()

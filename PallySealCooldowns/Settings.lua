@@ -32,6 +32,29 @@ table.insert(addon.SoundChoices, {key = "readycheck", label = "Ready check", kit
 table.insert(addon.SoundChoices, {key = "alarm", label = "Alarm clock", kit = "ALARM_CLOCK_WARNING_3"})
 table.insert(addon.SoundChoices, {key = "meow", label = "Cat meow",
     file = "Interface\\AddOns\\PallySealCooldowns\\Sounds\\CatMeow.wav"})
+-- Louder copies of every bundled sound, made by scripts/make_loud_sounds.py:
+-- compressed and raised to about -12 dBFS average, peaking under -1 dBFS.
+for _, sound in ipairs({
+    {"chime", "Gentle chime", "RefreshChime"},
+    {"doublechime", "Double chime", "DoubleChime"},
+    {"bell", "Bright bell", "BrightBell"},
+    {"glass", "Glass ping", "GlassPing"},
+    {"arpeggio", "Rising arpeggio", "RisingArpeggio"},
+    {"shimmer", "Holy shimmer", "HolyShimmer"},
+    {"harp", "Harp pluck", "HarpPluck"},
+    {"gong", "Soft gong", "SoftGong"},
+    {"woodblock", "Wood block", "WoodBlock"},
+    {"bubble", "Bubble pop", "BubblePop"},
+    {"beeps", "Urgent beeps", "UrgentBeeps"},
+    {"radiant", "Radiant burst", "RadiantBurst"},
+    {"hammer", "Hammer of light", "HammerOfLight"},
+    {"triple", "Triple strike", "TripleStrike"},
+    {"echo", "Echo release", "EchoRelease"},
+    {"meow", "Cat meow", "CatMeow"},
+}) do
+    table.insert(addon.SoundChoices, {key = sound[1] .. "loud", label = "Loud: " .. sound[2],
+        file = "Interface\\AddOns\\PallySealCooldowns\\Sounds\\" .. sound[3] .. "Loud.wav"})
+end
 -- Game sounds by sound kit ID, all present in the Forever client's sound data.
 for _, sound in ipairs({
     {"orbimpact", "Game: Orb impact", 97597},
@@ -50,13 +73,92 @@ addon.SoundDefaults = {refresh = "chime", missing = "raid", echoMax = "shimmer",
 addon.SoundChoiceKeys = {refresh = "soundChoice", missing = "missingSoundChoice",
     echoMax = "echoMaxSoundChoice", echoUnleash = "echoUnleashSoundChoice"}
 
--- Built-in sounds followed by any installed SharedMedia sounds.
+-- A sound file of the player's own, by its path inside the game folder. Addons
+-- cannot browse files, so the player types the path; see NormalizeSoundPath.
+addon.CustomSoundChoice = {key = "custom", label = "Custom file"}
+-- One custom file, shared by every alert that chooses it.
+addon.CustomSoundPathKey = "customSoundPath"
+-- A test build kept a path per alert; the first usable one, in this order,
+-- becomes the shared path.
+local legacyCustomPathKeys = {"soundCustomPath", "missingSoundCustomPath",
+    "echoMaxSoundCustomPath", "echoUnleashSoundCustomPath"}
+local soundExtensions = {wav = true, ogg = true, mp3 = true}
+
+-- The game-relative path WoW plays (Interface\...), from what a player typed
+-- or pasted: forward slashes and quotes are fine, and a full Windows path is
+-- cut down to the Interface folder inside the game's own folder (such as
+-- _forever_ or _retail_). Nil for anything that is not a .wav, .ogg, or .mp3
+-- file inside that Interface folder, which is the only place the game reads.
+function addon.NormalizeSoundPath(text)
+    if type(text) ~= "string" then return nil end
+    local path = text:gsub("^%s+", ""):gsub("%s+$", ""):gsub('^"(.*)"$', "%1"):gsub("/", "\\")
+        :gsub("\\+", "\\"):gsub("^\\", "")
+    local lower = path:lower()
+    local start
+    if lower:sub(1, #"interface\\") == "interface\\" then
+        start = 1
+    else
+        -- A full path: only the Interface folder right inside a game folder,
+        -- never another folder that happens to be named Interface.
+        local _, gameEnd = lower:find("\\_[%w_]+_\\interface\\")
+        if not gameEnd then return nil end
+        start = gameEnd - #"interface\\" + 1
+    end
+    path = "Interface\\" .. path:sub(start + #"interface\\")
+    local extension = path:match("%.(%w+)$")
+    if not extension or not soundExtensions[extension:lower()] then return nil end
+    if path:find("..", 1, true) or #path > 260 then return nil end
+    return path
+end
+
+-- The player's name for the custom file, shown in the sound menus.
+addon.CustomSoundNameKey = "customSoundName"
+local customSoundName, customSoundSet = nil, false
+
+-- A name as typed, trimmed, without the "|" that starts the game's text
+-- codes, and short enough for a menu. Nil when nothing is left.
+function addon.CleanSoundName(text)
+    if type(text) ~= "string" then return nil end
+    local name = text:gsub("|", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    -- Cut at 32 characters, not bytes, so a letter such as "é" (two bytes)
+    -- is never split; each character starts with a non-continuation byte.
+    local count = 0
+    for start in name:gmatch("()[^\128-\191]") do
+        count = count + 1
+        if count > 32 then
+            name = name:sub(1, start - 1)
+            break
+        end
+    end
+    name = name:gsub(" $", "")
+    return name ~= "" and name or nil
+end
+
+-- Records the custom file's name and whether a file is set, for the menus.
+function addon.UpdateCustomSoundChoice(db)
+    customSoundName = addon.CleanSoundName(db[addon.CustomSoundNameKey])
+    customSoundSet = addon.NormalizeSoundPath(db[addon.CustomSoundPathKey]) ~= nil
+end
+
+-- The custom file's label: the player's name for it, or "Custom file".
+function addon.CustomSoundLabel()
+    return customSoundName or addon.CustomSoundChoice.label
+end
+
+-- Once a custom file is set it leads the list under its name; until then
+-- "Custom file" follows the built-ins. Installed SharedMedia sounds come last.
 function addon.SoundOptions()
-    return addon.MediaChoices("sound", addon.SoundChoices)
+    local base = {}
+    local custom = {key = addon.CustomSoundChoice.key, label = addon.CustomSoundLabel()}
+    if customSoundSet then base[1] = custom end
+    for _, choice in ipairs(addon.SoundChoices) do base[#base + 1] = choice end
+    if not customSoundSet then base[#base + 1] = custom end
+    return addon.MediaChoices("sound", base)
 end
 
 function addon.IsValidSoundChoice(key)
     if type(key) ~= "string" then return false end
+    if key == addon.CustomSoundChoice.key then return true end
     if key:sub(1, 6) == "media:" then return #key > 6 and not addon.IsSilentMedia("sound", key) end
     for _, choice in ipairs(addon.SoundChoices) do
         if choice.key == key then return true end
@@ -64,9 +166,14 @@ function addon.IsValidSoundChoice(key)
     return false
 end
 
--- Returns true when the choice could be started.
-local function PlayChoice(key, channel)
+-- Returns true when the choice could be started. A custom file without a
+-- valid path, or one the game cannot find, reports false.
+local function PlayChoice(key, channel, customPath)
     if type(key) ~= "string" then return false end
+    if key == addon.CustomSoundChoice.key then
+        local path = addon.NormalizeSoundPath(customPath)
+        return path ~= nil and PlaySoundFile ~= nil and PlaySoundFile(path, channel) and true or false
+    end
     if key:sub(1, 6) == "media:" then
         local path = addon.MediaPath("sound", key)
         return path ~= nil and PlaySoundFile ~= nil and PlaySoundFile(path, channel) and true or false
@@ -84,13 +191,73 @@ local function PlayChoice(key, channel)
     return false
 end
 
+-- Plays the alert's sound, or its default when that cannot play. Returns
+-- whether the chosen sound itself played.
 function addon.PlayWarning(db, alert)
     if not addon.SoundChoiceKeys[alert] then alert = "refresh" end
     local selected = db[addon.SoundChoiceKeys[alert]]
-    if PlayChoice(selected, db.soundChannel) then return end
+    if PlayChoice(selected, db.soundChannel, db[addon.CustomSoundPathKey]) then return true end
     local fallback = addon.SoundDefaults[alert]
-    if selected ~= fallback and PlayChoice(fallback, db.soundChannel) then return end
+    if selected ~= fallback and PlayChoice(fallback, db.soundChannel) then return false end
     PlaySound(SOUNDKIT.RAID_WARNING, db.soundChannel)
+    return false
+end
+
+-- A Test click: plays the alert's sound, and for a custom file says in chat
+-- whether the game could play it, since a failure plays the default instead.
+function addon.TestWarning(db, alert, message)
+    if not addon.SoundChoiceKeys[alert] then alert = "refresh" end
+    local played = addon.PlayWarning(db, alert)
+    if db[addon.SoundChoiceKeys[alert]] ~= addon.CustomSoundChoice.key then return played end
+    local path = addon.NormalizeSoundPath(db[addon.CustomSoundPathKey])
+    if played then
+        message("Playing " .. path .. ".")
+    elseif not path then
+        message("Type the custom sound's path first, such as Interface\\MySounds\\alert.wav. "
+            .. "Playing the default sound instead.")
+    else
+        message("The game couldn't play " .. path .. ", so the default sound played. Check the path "
+            .. "and file type, and restart the game after adding a new file; /reload is not enough.")
+    end
+    return played
+end
+
+-- The Test beside the custom file's path: plays only that file, whether or
+-- not an alert uses it, and says in chat whether the game could play it.
+function addon.TestCustomSound(db, message)
+    local path = addon.NormalizeSoundPath(db[addon.CustomSoundPathKey])
+    if not path then
+        message("Type the custom sound's path first, such as Interface\\MySounds\\alert.wav.")
+        return false
+    end
+    if PlayChoice(addon.CustomSoundChoice.key, db.soundChannel, path) then
+        message("Playing " .. path .. ".")
+        return true
+    end
+    message("The game couldn't play " .. path .. ". Check the path and file type, and restart "
+        .. "the game after adding a new file; /reload is not enough.")
+    return false
+end
+
+-- Keeps the shared custom path in its played form, or nothing, taking over
+-- the first usable per-alert path a test build saved.
+function addon.NormalizeCustomSoundPaths(db)
+    local key = addon.CustomSoundPathKey
+    db[key] = addon.NormalizeSoundPath(db[key])
+    for _, legacy in ipairs(legacyCustomPathKeys) do
+        db[key] = db[key] or addon.NormalizeSoundPath(db[legacy])
+        db[legacy] = nil
+    end
+    db[addon.CustomSoundNameKey] = addon.CleanSoundName(db[addon.CustomSoundNameKey])
+    addon.UpdateCustomSoundChoice(db)
+end
+
+-- Whether any alert plays the custom file.
+function addon.UsesCustomSound(db)
+    for _, key in pairs(addon.SoundChoiceKeys) do
+        if db[key] == addon.CustomSoundChoice.key then return true end
+    end
+    return false
 end
 
 -- What the chosen layout looks like, shown under the layout choice.
@@ -525,6 +692,145 @@ function addon.CreateSettings(db, apply, frameName)
         return row
     end
 
+    local commitPath
+    local function Say(text)
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd36aPally Seals:|r " .. text)
+    end
+
+    -- A new custom name or file renames or moves it in every sound menu.
+    local function CustomSoundChanged()
+        addon.UpdateCustomSoundChoice(db)
+        apply()
+        panel:Synchronize()
+    end
+
+    -- The custom file's name in the sound menus, label above the box. Enter
+    -- or leaving the box saves it; an empty box goes back to "Custom file".
+    local function NameBox()
+        local key = addon.CustomSoundNameKey
+        local text = content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        text:SetText("Custom sound name:")
+        local input = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
+        input:SetSize(270, 20)
+        input:SetAutoFocus(false)
+        input:SetMaxLetters(40)
+        input:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 6, -6)
+        local function Saved() return db[key] or "" end
+        local function Commit(self)
+            local name = addon.CleanSoundName(self:GetText())
+            if name ~= db[key] then
+                db[key] = name
+                CustomSoundChanged()
+            end
+            self:SetText(Saved())
+        end
+        input:SetScript("OnEnterPressed", function(self)
+            Commit(self)
+            self:ClearFocus()
+        end)
+        input:SetScript("OnEscapePressed", function(self)
+            self:SetText(Saved())
+            self:ClearFocus()
+        end)
+        input:SetScript("OnEditFocusLost", Commit)
+        controls[#controls + 1] = function() input:SetText(Saved()) end
+        return Row({text, input}, 52, function(at)
+            text:ClearAllPoints()
+            text:SetPoint("TOPLEFT", content, "TOPLEFT", 26, at - 4)
+        end)
+    end
+
+    -- The shared custom sound file's path, label above the box. Enter (or
+    -- leaving the box) saves it in the form the game plays; an unusable path
+    -- is not saved, and chat says why. Escape puts the saved path back.
+    local function PathBox()
+        local key = addon.CustomSoundPathKey
+        local text = content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        text:SetText("Custom sound file:")
+        local input = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
+        input:SetSize(270, 20)
+        input:SetAutoFocus(false)
+        input:SetMaxLetters(300)
+        input:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 6, -6)
+        local function Saved() return db[key] or "" end
+        -- Leaving the box (closing the window, say) reports a refused path
+        -- too, so it is never dropped unseen. Every later Commit finds the
+        -- saved path back in the box, so a refusal is said only once. Only
+        -- a new path refreshes the settings. Returns true when it refused.
+        local function Commit(self)
+            local typed = self:GetText()
+            local path = addon.NormalizeSoundPath(typed)
+            local refused = path == nil and typed:match("%S") ~= nil
+            if refused then
+                Say("That isn't a sound file inside the game's Interface folder. Use a .wav, .ogg, "
+                    .. "or .mp3 path such as Interface\\MySounds\\alert.wav.")
+            elseif path ~= db[key] then
+                db[key] = path
+                CustomSoundChanged()
+            end
+            self:SetText(Saved())
+            return refused
+        end
+        input:SetScript("OnEnterPressed", function(self)
+            Commit(self)
+            self:ClearFocus()
+        end)
+        input:SetScript("OnEscapePressed", function(self)
+            self:SetText(Saved())
+            self:ClearFocus()
+        end)
+        input:SetScript("OnEditFocusLost", Commit)
+        controls[#controls + 1] = function() input:SetText(Saved()) end
+        -- Test saves a typed path first, so Enter is not needed before it.
+        -- True when a typed path was refused and no saved one is left to
+        -- play, so the refusal already said all there is.
+        commitPath = function()
+            return input:GetText() ~= Saved() and Commit(input) and db[key] == nil
+        end
+        -- Plays just this file, before any alert uses it.
+        local test = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+        test:SetSize(44, 22)
+        test:SetPoint("LEFT", input, "RIGHT", 6, 0)
+        test:SetText("Test")
+        test:SetScript("OnClick", function()
+            if not commitPath() then addon.TestCustomSound(db, Say) end
+        end)
+        return Row({text, input, test}, 52, function(at)
+            text:ClearAllPoints()
+            text:SetPoint("TOPLEFT", content, "TOPLEFT", 26, at - 4)
+        end)
+    end
+    -- Under an alert set to Custom file: which file it plays, and where that
+    -- is set, since the box is in the Sounds section further down.
+    local customNotes = {}
+    local function CustomNote(alert)
+        local note = When(Hint(""), function()
+            return db[addon.SoundChoiceKeys[alert]] == addon.CustomSoundChoice.key
+        end)
+        customNotes[#customNotes + 1] = note
+        return note
+    end
+    local function CustomNoteText()
+        local path = addon.NormalizeSoundPath(db[addon.CustomSoundPathKey])
+        if not path then return "No custom sound file yet; set one under Sounds below." end
+        local file = path:match("[^\\]+$")
+        local name = addon.CleanSoundName(db[addon.CustomSoundNameKey])
+        return "Plays " .. (name and name .. " (" .. file .. ")" or file) .. "; change it under\nSounds below."
+    end
+    -- An alert's Test, and choosing its sound: a custom file says in chat
+    -- whether it played. After a refused path with none saved, the refusal
+    -- is the only message and the default plays.
+    local function TestSound(alert)
+        return function()
+            if db[addon.SoundChoiceKeys[alert]] == addon.CustomSoundChoice.key and commitPath
+                and commitPath() then
+                addon.PlayWarning(db, alert)
+                return
+            end
+            addon.TestWarning(db, alert, Say)
+        end
+    end
+
     -- A section starts with a large heading over a divider line.
     local function Section(text)
         local heading = content:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -609,8 +915,9 @@ function addon.CreateSettings(db, apply, frameName)
     When(Selector("Warning color: ", "warningColor", addon.WarningColors), OwnDisplay)
     Checkbox("Play refresh warning sound", "sound", true, false)
     Checkbox("Refresh sound only in combat", "refreshCombatOnly", true, false)
-    Selector("Refresh sound: ", "soundChoice", addon.SoundOptions, function() addon.PlayWarning(db) end,
-        function() addon.PlayWarning(db) end)
+    Selector("Refresh sound: ", "soundChoice", addon.SoundOptions, TestSound("refresh"),
+        TestSound("refresh"))
+    CustomNote("refresh")
 
     Section("No seal active")
     -- These change the tracker's look, which Blizzard's Cooldown Manager replaces.
@@ -626,22 +933,36 @@ function addon.CreateSettings(db, apply, frameName)
     When(Checkbox("Missing sound only in combat", "missingCombatOnly", true, false),
         function() return not addon.NativeDisplayActive end)
     Selector("Missing sound: ", "missingSoundChoice", addon.SoundOptions,
-        function() addon.PlayWarning(db, "missing") end, function() addon.PlayWarning(db, "missing") end)
+        TestSound("missing"), TestSound("missing"))
+    CustomNote("missing")
     -- Unsealed Wrath: counted from melee swings, since Echo auras are secret in combat.
     Section("Unsealed Wrath")
     Checkbox("Play sound at 3 Echoes", "echoMaxSound", true, false)
     Selector("3 Echoes sound: ", "echoMaxSoundChoice", addon.SoundOptions,
-        function() addon.PlayWarning(db, "echoMax") end, function() addon.PlayWarning(db, "echoMax") end)
+        TestSound("echoMax"), TestSound("echoMax"))
+    CustomNote("echoMax")
     Checkbox("Play sound when Echoes are unleashed", "echoUnleashSound", true, false)
     Selector("Unleash sound: ", "echoUnleashSoundChoice", addon.SoundOptions,
-        function() addon.PlayWarning(db, "echoUnleash") end, function() addon.PlayWarning(db, "echoUnleash") end)
+        TestSound("echoUnleash"), TestSound("echoUnleash"))
+    CustomNote("echoUnleash")
     Hint("In combat, Echoes are counted from melee hits with\nyour active seal, so a sound can rarely be off by one.")
-    -- Every alert plays on one channel, so it follows the last sound choice.
+
+    -- Settings shared by every alert's sound, after the alerts themselves.
+    Section("Sounds")
     local channels = {}
     for _, channel in ipairs(addon.SoundChannels) do
         channels[#channels + 1] = {key = channel, label = channel}
     end
     Selector("Audio channel: ", "soundChannel", channels)
+    -- One custom file for every alert set to Custom file, settable before any
+    -- is, and its name in the sound menus.
+    NameBox()
+    PathBox()
+    Hint("Alerts set to Custom file play this file. Put it inside\n"
+        .. "the game's Interface folder, such as\n"
+        .. "_forever_\\Interface\\MySounds, and type its path, such as\n"
+        .. "Interface\\MySounds\\alert.wav. Restart the game after adding\n"
+        .. "a file; /reload is not enough. Test says whether it was found.")
     local alertsHint = Hint("")
 
     -- Presets come first as the quick choice; the controls below fine-tune.
@@ -724,6 +1045,8 @@ function addon.CreateSettings(db, apply, frameName)
                 or "\nMissing-seal text also follows Show seal name and\nShow status text."))
         presetHint.SetText("Presets change only the style settings below."
             .. (IsSwing() and "\nOn the swing timer bar, Default restores Blizzard's\nswing timer look, fonts, and 0.0; the others change\nonly text and keep the bar's art. Match Blizzard's\nsize above copies its size." or ""))
+        local noteText = CustomNoteText()
+        for _, note in ipairs(customNotes) do note.SetText(noteText) end
         local at = -10
         for _, row in ipairs(rows) do
             local shown = not row.when or row.when() == true
