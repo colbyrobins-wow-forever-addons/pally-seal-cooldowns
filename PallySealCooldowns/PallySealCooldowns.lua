@@ -677,7 +677,19 @@ local function RefreshCooldownViewer()
     if addon.IconLayoutSize(db) ~= appliedIconSize then ApplyPosition() end
 end
 
+-- The layout ApplySettings last saw, to notice a newly chosen one.
+local appliedStyle
+
 local function ApplySettings()
+    if db.displayStyle ~= appliedStyle then
+        appliedStyle = db.displayStyle
+        addon.SwingFontsPending = false
+        -- Choosing the swing layout is when Blizzard's swing bar fonts are read.
+        if appliedStyle == "swing" and not addon.ReadSwingFonts() then
+            Message("Couldn't read Blizzard's swing timer fonts. Show its swing timer in Edit Mode, "
+                .. "then choose another layout and Swing timer bar again, out of combat.")
+        end
+    end
     ApplyPosition()
     -- A layout change can start or end the sample.
     UpdatePreview()
@@ -764,6 +776,11 @@ SlashCmdList.PALLYSEALCOOLDOWNS = function(input)
             Message(string.format("This bar: %s x %s, scale %s; label %s %s %s; timer %s %s %s.",
                 tostring(width), tostring(height), tostring(db.scale), tostring(titlePath), tostring(titleSize),
                 tostring(titleFlags), tostring(timerPath), tostring(timerSize), tostring(timerFlags)))
+            for _, part in ipairs({"label", "timer"}) do
+                local font = (addon.SavedSwingFonts or {})[part]
+                Message(string.format("Remembered %s font: %s.", part,
+                    font and table.concat({font[1], font[2], font[3]}, " ") or "none"))
+            end
         end
     else
         Message("/psc unlock | lock | style icon/bar/essential/swing/blizzard | warn 5 | counter refresh/always"
@@ -787,6 +804,7 @@ frame:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
         addon.NormalizeAppearance(db)
         addon.NormalizeCooldownManager(db)
         addon.NormalizeDisplayOptions(db)
+        appliedStyle = db.displayStyle
         for key, value in pairs({x = 0, y = -160, scale = 1, threshold = 5}) do
             if type(db[key]) ~= "number" or db[key] ~= db[key] then db[key] = value end
         end

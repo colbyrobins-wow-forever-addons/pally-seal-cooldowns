@@ -66,6 +66,57 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-08: Junction restored (test session)
+
+- The client folder was a real copy of released 0.1.30 (dated 2026-12-07,
+  matching `v0.1.30` apart from line endings), most likely installed by the
+  CurseForge app. Earlier in-game reports on 2026-12-08 therefore ran 0.1.30,
+  not the font fix below. The repository's `Emblems/` and `Sounds/` files had
+  been deleted from the working tree; restored with `git restore`.
+- Moved the client folder to
+  `<workspace>/addon-deployment-backups/PallySealCooldowns-before-junction-a07b790-c657578f`
+  (89 files, SHA-256 identical after the move) and linked the client folder to
+  this repository's `PallySealCooldowns`; 89 files match through the link. Done
+  at the user's request while the client was still running, so `/reload` or
+  restart before testing.
+- Base `a07b790`; the swing bar font fix below was tested uncommitted on top of
+  it, then committed on 2026-12-10.
+- In-game checklist: swing bar fonts stay the same through combat, seal loss
+  and regain, and relogging; `/psc status` lists remembered label and timer
+  fonts; emblems and bundled sounds load. In-game acceptance pending.
+
+### 2026-12-08: Swing bar fonts no longer change between redraws
+
+- Reported: with the Default style, the swing timer bar's look sometimes
+  changed after relogging, and later also mid-session after a clean restart.
+  The bar re-read its label and timer fonts from Blizzard's main-hand swing
+  timer on every redraw (seal lost or regained, combat end, Edit Mode). Those
+  texts change while Blizzard's bar runs: blank right after login, and other
+  texts can fill in during combat, so a different font could be picked.
+- Second build (in game: the font stayed put, user reported "i think its
+  fixed"): the first read taken out of combat was saved (`blizzardSwingFonts`)
+  and used from then on; **Match Blizzard's size** forgot it.
+- Third build, per the user: fonts are read only when the swing layout is
+  chosen (Settings or `/psc style swing`, out of combat), saved, and never
+  read at redraws. If the read finds nothing (Blizzard's swing timer hidden,
+  or in combat), the saved fonts stay and chat says to show Blizzard's swing
+  timer and choose the layout again. **Match Blizzard's size** only resizes
+  again. Players already on the swing layout with nothing saved (upgrading
+  from 0.1.30) get one read at the first redraw out of combat where Blizzard's
+  bar shows both its label and timer. `/psc status` lists the remembered
+  fonts. The first test build's `swingFonts` is discarded.
+- Cause inferred, not captured: the live read sorts Blizzard's texts by what
+  they show, so different moments could pick different texts.
+- Base `a07b790`. Regression tests in `tests/appearance_test.lua`
+  and `tests/addon_events_test.lua`. Locally (Lupa, Docker not running, so no
+  luacheck): every Lua suite passes; `git diff --check` clean.
+- In game (2026-12-10): the user reports the third build as fixed and is
+  testing longer; committed at that point. Still to confirm over that testing:
+  choosing Swing timer bar from another layout keeps Blizzard's look; choosing
+  it in combat or with Blizzard's swing timer hidden prints the message; fonts
+  stay through combat, seal changes, Edit Mode, `/reload`, and relog; the
+  upgrade read. No version change.
+
 ### 2026-12-05: Carried forward from 0.1.30
 
 - Published `v0.1.30` by tag (history entry "Pally Seal Cooldowns 0.1.30

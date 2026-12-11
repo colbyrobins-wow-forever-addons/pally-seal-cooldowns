@@ -140,8 +140,18 @@ assert(PallySealCooldownsDB.displayStyle == "bar")
 assert(counterText == "30", "Changing layout must preserve the running timer")
 assert(smallTexts["Seal 20154"], "Other layouts show the seal name")
 smallTexts = {}
+-- Choosing the swing layout is the one time Blizzard's swing bar fonts are
+-- read; without its bar the player is told how to retry.
+local swingChat = {}
+DEFAULT_CHAT_FRAME = {AddMessage = function(_, text) swingChat[#swingChat + 1] = text end}
 SlashCmdList.PALLYSEALCOOLDOWNS("style swing")
 assert(PallySealCooldownsDB.displayStyle == "swing")
+DEFAULT_CHAT_FRAME = widget
+assert(#swingChat == 1 and swingChat[1]:find("Couldn't read Blizzard's swing timer fonts", 1, true),
+    "An unreadable Blizzard bar is reported when the swing layout is chosen")
+scripts.OnUpdate(widget, 0.1)
+SlashCmdList.PALLYSEALCOOLDOWNS("lock")
+assert(#swingChat == 1, "Only choosing the layout reads, so other changes report nothing")
 assert(counterText == "30.0", "Swing timer bar shows tenths")
 assert(smallTexts["Seal Timer"] and not smallTexts["Seal 20154"], "Swing bar label reads Seal Timer")
 -- Reported in game: Show seal name off hid the label.

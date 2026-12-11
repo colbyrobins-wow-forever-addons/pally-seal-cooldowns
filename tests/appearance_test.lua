@@ -182,7 +182,9 @@ addon.MatchBlizzardSwingSize(copied)
 assert(copied.swingWidth == 426 and copied.swingHeight == 30 and copied.scale == 1,
     "Match Blizzard's size falls back to Blizzard's defaults")
 SwingTimerMainHandFrame, UIParent = nil, nil
--- The swing bar's texts take the live main-hand bar's fonts as their default.
+-- The swing bar's texts take Blizzard's main-hand bar's fonts as their default,
+-- read only when the swing layout is chosen (or once for upgraders).
+addon.SavedSwingFonts, addon.SwingFontsPending = nil, nil
 local function FontString(path, size, flags, text, justify)
     local font = {path, size, flags}
     return {
@@ -195,7 +197,7 @@ local function FontString(path, size, flags, text, justify)
 end
 local texture = {GetObjectType = function() return "Texture" end}
 local blizzardTimer = FontString("Fonts\\ARIALN.TTF", 13, "OUTLINE", "0.0", "CENTER")
-SwingTimerMainHandFrame = {
+local idleBlizzardBar = {
     -- A blank, larger text listed first must not be taken for the label.
     GetRegions = function()
         return texture, FontString("Fonts\\ARIALN.TTF", 18, "OUTLINE", "", "LEFT"),
@@ -205,16 +207,68 @@ SwingTimerMainHandFrame = {
         return {GetRegions = function() return blizzardTimer end, GetChildren = function() end}
     end,
 }
+SwingTimerMainHandFrame = idleBlizzardBar
+local fonts = {displayStyle = "bar"}
+addon.NormalizeDisplayOptions(fonts)
+assert(not addon.SwingFontsPending, "Other layouts never read Blizzard's fonts by themselves")
 local ours = FontString("Fonts\\FRIZQT__.TTF", 10, "", "", "LEFT")
+addon.MatchSwingFont(ours, "timer")
+assert(select(2, ours:GetFont()) == 10 and next(fonts.blizzardSwingFonts) == nil,
+    "A redraw does not read Blizzard's fonts")
+local inCombat = true
+UnitAffectingCombat = function() return inCombat end
+assert(addon.ReadSwingFonts() == false and next(fonts.blizzardSwingFonts) == nil,
+    "Choosing the layout in combat reads nothing")
+inCombat = false
+assert(addon.ReadSwingFonts() == true, "Choosing the swing layout reads Blizzard's fonts")
 addon.MatchSwingFont(ours, "timer")
 assert(select(2, ours:GetFont()) == 13 and select(3, ours:GetFont()) == "OUTLINE",
     "The timer copies Blizzard's numeric timer text")
 addon.MatchSwingFont(ours, "label")
 assert(ours:GetFont() == "Fonts\\FRIZQT__.TTF" and select(2, ours:GetFont()) == 11,
     "The label copies Blizzard's weapon label")
+-- Blizzard's texts change while it runs; redraws keep the fonts read before.
+SwingTimerMainHandFrame = {GetRegions = function()
+    return FontString("Fonts\\ARIALN.TTF", 16, "", "Off Hand", "LEFT")
+end, GetChildren = function() end}
+addon.MatchSwingFont(ours, "label")
+assert(select(2, ours:GetFont()) == 11, "Later changes to Blizzard's texts do not change the bar")
 SwingTimerMainHandFrame = {GetRegions = function() error("forbidden") end}
-addon.MatchSwingFont(ours, "timer")
-assert(select(2, ours:GetFont()) == 11, "Without Blizzard's bar the font object default stays")
+assert(addon.ReadSwingFonts() == false and fonts.blizzardSwingFonts.timer[2] == 13,
+    "A failed read keeps the remembered fonts")
+UIParent = {GetEffectiveScale = function() return 1 end}
+addon.MatchBlizzardSwingSize(fonts)
+assert(fonts.blizzardSwingFonts.timer[2] == 13, "Match Blizzard's size leaves the fonts alone")
+UIParent = nil
+-- Saved fonts are checked on load; the first test build's are dropped.
+local remembered = {displayStyle = "swing", swingFonts = {timer = {"Fonts\\ARIALN.TTF", 18, "OUTLINE"}},
+    blizzardSwingFonts = {label = {"", 0, ""}, timer = {"Fonts\\ARIALN.TTF", 14, "OUTLINE"}, junk = 1}}
+addon.NormalizeDisplayOptions(remembered)
+assert(remembered.swingFonts == nil, "Fonts saved by the test build are dropped")
+assert(remembered.blizzardSwingFonts.label == nil and remembered.blizzardSwingFonts.junk == nil
+    and remembered.blizzardSwingFonts.timer[2] == 14, "Only well-formed remembered fonts are kept")
+assert(not addon.SwingFontsPending, "Remembered fonts mean no upgrade read")
+-- Upgraders already on the swing layout get one read at a redraw, once
+-- Blizzard's bar shows both texts out of combat.
+local upgraded = {displayStyle = "swing"}
+addon.NormalizeDisplayOptions(upgraded)
+assert(addon.SwingFontsPending, "An upgrader on the swing layout is due one read")
+SwingTimerMainHandFrame = {GetRegions = function()
+    return FontString("Fonts\\FRIZQT__.TTF", 11, "", "Main Hand", "LEFT")
+end, GetChildren = function() end}
+addon.MatchSwingFont(ours, "label")
+assert(addon.SwingFontsPending and next(upgraded.blizzardSwingFonts) == nil,
+    "A half-filled Blizzard bar, as right after login, is not read")
+SwingTimerMainHandFrame = idleBlizzardBar
+inCombat = true
+addon.MatchSwingFont(ours, "label")
+assert(addon.SwingFontsPending, "The upgrade read waits for the end of combat")
+inCombat = false
+local upgradedLabel = FontString("Fonts\\FRIZQT__.TTF", 10, "", "", "LEFT")
+addon.MatchSwingFont(upgradedLabel, "label")
+assert(not addon.SwingFontsPending and upgraded.blizzardSwingFonts.timer[2] == 13
+    and select(2, upgradedLabel:GetFont()) == 11, "The upgrade read happens once and is used at once")
+addon.SavedSwingFonts, addon.SwingFontsPending, UnitAffectingCombat = nil, nil, nil
 SwingTimerMainHandFrame = nil
 assert(addon.DescribeBlizzardSwing()[1] == "Blizzard swing timer: not found.")
 -- /psc status lists the live bar's size and every text with its font.

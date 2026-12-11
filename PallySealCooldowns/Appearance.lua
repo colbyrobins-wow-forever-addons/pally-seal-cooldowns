@@ -247,6 +247,7 @@ function addon.NormalizeDisplayOptions(db)
     db.echoBorder = db.echoBorder == true
     db.echoSealBox = db.echoSealBox == true
     db.echoPulse = db.echoPulse ~= false
+    addon.NormalizeSwingFonts(db)
     local width = addon.IsFiniteNumber(db.swingWidth) and db.swingWidth or addon.SwingDefaultWidth
     db.swingWidth = math.floor(math.max(213, math.min(852, width)) + 0.5)
     local height = addon.IsFiniteNumber(db.swingHeight) and db.swingHeight or addon.SwingDefaultHeight
@@ -427,10 +428,58 @@ function addon.DescribeBlizzardSwing()
     return lines
 end
 
--- Gives a swing bar text Blizzard's font as its game default, which the Font,
--- Outline, and size settings then change as usual. Call after SetFontObject.
+local function ValidSwingFont(font)
+    return type(font) == "table" and type(font[1]) == "string" and font[1] ~= ""
+        and addon.IsFiniteNumber(font[2]) and font[2] > 0 and type(font[3]) == "string"
+end
+
+-- Keeps only well-formed remembered fonts; see ReadSwingFonts.
+function addon.NormalizeSwingFonts(db)
+    -- A test build saved fonts read at any moment, in combat too; drop them.
+    db.swingFonts = nil
+    local saved = type(db.blizzardSwingFonts) == "table" and db.blizzardSwingFonts or {}
+    for key in pairs(saved) do
+        if (key ~= "label" and key ~= "timer") or not ValidSwingFont(saved[key]) then saved[key] = nil end
+    end
+    db.blizzardSwingFonts = saved
+    addon.SavedSwingFonts = saved
+    -- Players already on the swing layout from 0.1.30 never choose it again,
+    -- so they get one read; see MatchSwingFont.
+    addon.SwingFontsPending = db.displayStyle == "swing" and next(saved) == nil
+end
+
+local function Idle()
+    if InCombatLockdown and InCombatLockdown() then return false end
+    return not (UnitAffectingCombat and UnitAffectingCombat("player"))
+end
+
+-- Reads the fonts of Blizzard's main-hand swing timer and remembers them for
+-- every later layout, across sessions. Called only when the swing layout is
+-- chosen, and once for upgraders: Blizzard's texts change while it runs
+-- (blank right after login, others fill in during combat), so reading at
+-- redraws could pick a different font. Out of combat only; with both, only
+-- when the label and timer are both found. Returns whether it read any.
+function addon.ReadSwingFonts(both)
+    local saved = addon.SavedSwingFonts
+    if not saved or not Idle() then return false end
+    local fonts, found = addon.BlizzardSwingFonts(), {}
+    for _, part in ipairs({"label", "timer"}) do
+        local font = fonts[part]
+        if ValidSwingFont(font) then found[part] = {font[1], font[2], font[3]} end
+    end
+    if both and not (found.label and found.timer) or not next(found) then return false end
+    for part, font in pairs(found) do saved[part] = font end
+    addon.SwingFontsPending = false
+    return true
+end
+
+-- Gives a swing bar text Blizzard's remembered font as its game default, which
+-- the Font, Outline, and size settings then change as usual. Call after
+-- SetFontObject. Without a remembered font the font object's stays.
 function addon.MatchSwingFont(region, part)
-    local font = addon.BlizzardSwingFonts()[part]
+    if addon.SwingFontsPending then addon.ReadSwingFonts(true) end
+    local saved = addon.SavedSwingFonts
+    local font = saved and ValidSwingFont(saved[part]) and saved[part]
     if font then region:SetFont(font[1], font[2], font[3]) end
 end
 
