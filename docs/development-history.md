@@ -6,6 +6,48 @@ was then. Current process and open work are in `DEVELOPMENT.md`.
 
 ## Development log
 
+### 2026-12-18: Pally Seal Cooldowns 0.1.32 release
+
+- At the user's request, `main` (through `eac8037`, "Prepare Pally Seal
+  Cooldowns 0.1.32 release") and then tag `v0.1.32` were pushed by name. The
+  tag's release workflow passed (check and release jobs), the CurseForge
+  upload printed "Success!", and the GitHub Release has
+  `PallySealCooldowns-v0.1.32-forever.zip` (105 files; contents match the
+  archive built from the tag). Not yet confirmed on the CurseForge file feed.
+
+### 2026-12-18: 0.1.32 release preparation
+
+- User accepted the custom sound list in game and asked to prepare the
+  release. 0.1.32 follows the 0.1.x pattern. The cases not individually
+  reported are in the entry below.
+- Scope since `v0.1.31`: multiple custom sounds (`cfa6f1b`).
+- Updated the TOC, README version, `release/changelog-0.1.32.md`, and
+  `release/UPLOAD-GUIDE.md`; `release/curseforge-description.md` was updated
+  with the feature. Runtime files match `cfa6f1b` apart from the TOC version.
+- CI, including luacheck, passed on `cfa6f1b`.
+- Not published. Publishing is pushing `main`, then the `v0.1.32` tag.
+
+### 2026-12-18: Multiple custom sounds
+
+- The Sounds section lists up to 20 custom sounds, one line each: file,
+  optional name, Test, and X. **Add a sound** adds a row. A file name alone
+  means `Interface\MySounds`, Enter saves and plays a new file, and results
+  show under the list. Removing a row moves later ones up with their alerts;
+  alerts using the removed one return to their defaults. A saved custom file
+  stays as the first.
+- Tested as uncommitted changes on `7852c04`. No version change.
+- Local: all Lua suites pass through Lupa. Docker was not running, so luacheck
+  ran only in CI.
+- Client link restored on request, with the client running: CurseForge had
+  replaced the junction with a real 0.1.31 folder (same code as the tag, apart
+  from line endings). Moved to `<workspace>/addon-deployment-backups/
+  PallySealCooldowns-before-junction-7852c04-89cbbcfb-2043-4dcb-8c55-ca9af75d3b26`;
+  all 105 files match by SHA-256, and files read through the junction match
+  the source.
+- In game, 2026-12-18: the user confirmed the custom sound list works and
+  accepted it. Not individually reported: removing a middle row, the wrong
+  file name message, the 20-sound limit, and settings after `/reload`.
+
 ### 2026-12-10: Pally Seal Cooldowns 0.1.31 release
 
 - At the user's request, `main` (through `584173a`, "Prepare Pally Seal

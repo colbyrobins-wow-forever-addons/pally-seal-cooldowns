@@ -66,50 +66,19 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
-### 2026-12-18: 0.1.32 release preparation
+### 2026-12-18: Carried forward from 0.1.32
 
-- User accepted the custom sound list in game and asked to prepare the
-  release. 0.1.32 follows the 0.1.x pattern. The cases not individually
-  reported are in the entry below.
-- Scope since `v0.1.31`: multiple custom sounds (`cfa6f1b`).
-- Updated the TOC, README version, `release/changelog-0.1.32.md`, and
-  `release/UPLOAD-GUIDE.md`; `release/curseforge-description.md` was updated
-  with the feature. Runtime files match `cfa6f1b` apart from the TOC version.
-- CI, including luacheck, passed on `cfa6f1b`.
-- Not published. Publishing is pushing `main`, then the `v0.1.32` tag.
-
-### 2026-12-18: Multiple custom sounds
-
-- The Sounds section lists up to 20 custom sounds, one line each: file,
-  optional name, Test, and X. **Add a sound** adds a row. A file name alone
-  means `Interface\MySounds`, Enter saves and plays a new file, and results
-  show under the list. Removing a row moves later ones up with their alerts;
-  alerts using the removed one return to their defaults. A saved custom file
-  stays as the first.
-- Tested as uncommitted changes on `7852c04`. No version change.
-- Local: all Lua suites pass through Lupa. Docker was not running, so luacheck
-  ran only in CI.
-- Client link restored on request, with the client running: CurseForge had
-  replaced the junction with a real 0.1.31 folder (same code as the tag, apart
-  from line endings). Moved to `<workspace>/addon-deployment-backups/
-  PallySealCooldowns-before-junction-7852c04-89cbbcfb-2043-4dcb-8c55-ca9af75d3b26`;
-  all 105 files match by SHA-256, and files read through the junction match
-  the source.
-- In game, 2026-12-18: the user confirmed the custom sound list works and
-  accepted it. Not individually reported: removing a middle row, the wrong
-  file name message, the 20-sound limit, and settings after `/reload`.
-
-### 2026-12-10: Carried forward from 0.1.31
-
-- Published `v0.1.31` by tag (history entry "Pally Seal Cooldowns 0.1.31
+- Published `v0.1.32` by tag (history entry "Pally Seal Cooldowns 0.1.32
   release"). Not yet confirmed on the CurseForge file feed.
 - The CurseForge project description is updated by hand from
-  `release/curseforge-description.md`; not done for 0.1.25 through 0.1.31.
+  `release/curseforge-description.md`; not done for 0.1.25 through 0.1.32.
 - The CurseForge app manages this addon on the dev client and has replaced the
-  junction before. Check `git status` and relink after it updates to 0.1.31,
+  junction before. Check `git status` and relink after it updates to 0.1.32,
   or stop CurseForge managing it there.
-- In game, pending from 0.1.31: the custom-path chat messages (a wrong path
-  falling back with "couldn't play", a refused path saying only that); the
+- In game, not individually reported from 0.1.32: removing a middle custom
+  sound, the messages for a wrong or refused file, the 20-sound limit, and
+  custom sounds after `/reload`.
+- In game, pending from 0.1.31: the
   loud sounds other than Loud: Bright bell; the Echo emblem centered on the
   fill with **Show seal icon** on; switching bar to swing with fonts
   remembered printing nothing; the swing bar font checks from the 2026-12-08
