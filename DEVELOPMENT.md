@@ -66,6 +66,27 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-18: Multiple custom sounds
+
+- The Sounds section lists up to 20 custom sounds, one line each: file,
+  optional name, Test, and X. **Add a sound** adds a row. A file name alone
+  means `Interface\MySounds`, Enter saves and plays a new file, and results
+  show under the list. Removing a row moves later ones up with their alerts;
+  alerts using the removed one return to their defaults. A saved custom file
+  stays as the first.
+- Tested as uncommitted changes on `7852c04`. No version change.
+- Local: all Lua suites pass through Lupa. Docker was not running, so luacheck
+  and the rest of `scripts/check.sh` are pending.
+- Client link restored on request, with the client running: CurseForge had
+  replaced the junction with a real 0.1.31 folder (same code as the tag, apart
+  from line endings). Moved to `<workspace>/addon-deployment-backups/
+  PallySealCooldowns-before-junction-7852c04-89cbbcfb-2043-4dcb-8c55-ca9af75d3b26`;
+  all 105 files match by SHA-256, and files read through the junction match
+  the source.
+- In game, 2026-12-18: the user confirmed the custom sound list works and
+  accepted it. Not individually reported: removing a middle row, the wrong
+  file name message, the 20-sound limit, and settings after `/reload`.
+
 ### 2026-12-10: Carried forward from 0.1.31
 
 - Published `v0.1.31` by tag (history entry "Pally Seal Cooldowns 0.1.31

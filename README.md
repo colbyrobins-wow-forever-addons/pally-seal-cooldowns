@@ -234,18 +234,19 @@ reforge. Bundled original sounds: gentle chime, double chime, bright bell,
 glass ping, rising arpeggio, holy shimmer, harp pluck, soft gong, wood block,
 bubble pop, urgent beeps, radiant burst, hammer of light, triple strike, echo
 release, and cat meow. Each bundled sound also comes in a louder version,
-listed as **Loud:** and its name, such as **Loud: Bright bell**. **Custom file** plays a sound file of your own; every
-alert set to it plays the same file, set once in the **Custom sound file** box
-in the **Sounds** section (with **Audio channel**, after the alerts); each
-alert using it shows which file it plays. Give it a name in **Custom sound
-name**: once a file is set, it is listed first in every sound menu under that
-name (until then it follows the built-ins as "Custom file"), and **Test**
-beside the path plays just that file. Addons cannot browse your files, so copy
-a `.wav`, `.ogg`, or `.mp3` into the game's Interface folder (for example
-`_forever_\Interface\MySounds`, outside `AddOns` so updates leave it alone),
-restart the game (`/reload` does not find new files), and type its path, such
-as `Interface\MySounds\alert.wav`; a pasted full Windows path is cut down to
-the Interface folder inside the game's folder (such as `_forever_`). **Test** says in chat whether the game found it. A custom
+listed as **Loud:** and its name, such as **Loud: Bright bell**. You can also add up
+to 20 sounds of your own, in the **Sounds** section after the alerts. Addons
+cannot browse your files, so copy a `.wav`, `.ogg`, or `.mp3` into
+`_forever_\Interface\MySounds` (outside `AddOns`, so updates leave it alone),
+restart the game (`/reload` does not find new files), and type its file name,
+such as `alert.wav`. Enter saves and plays it, and a line under the list says
+whether the game found it. A file elsewhere in the Interface folder needs its
+path, such as `Interface\Other\alert.wav`; a pasted full Windows path works
+too. The name is optional and defaults to the file's name. **Add a sound** adds
+a row, **Test** plays just that sound, and **X** removes it; alerts using a
+removed sound return to their defaults. Sounds with a file are listed at the
+top of every sound menu, each alert can use a different one, and the alert
+shows which file it plays. A custom
 file that cannot play falls back to that alert's default sound. Installed
 SharedMedia sounds are listed after the
 built-in choices; if a chosen SharedMedia sound is later removed, the alert
