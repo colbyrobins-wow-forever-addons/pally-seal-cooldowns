@@ -66,6 +66,18 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-18: 0.1.32 release preparation
+
+- User accepted the custom sound list in game and asked to prepare the
+  release. 0.1.32 follows the 0.1.x pattern. The cases not individually
+  reported are in the entry below.
+- Scope since `v0.1.31`: multiple custom sounds (`cfa6f1b`).
+- Updated the TOC, README version, `release/changelog-0.1.32.md`, and
+  `release/UPLOAD-GUIDE.md`; `release/curseforge-description.md` was updated
+  with the feature. Runtime files match `cfa6f1b` apart from the TOC version.
+- CI, including luacheck, passed on `cfa6f1b`.
+- Not published. Publishing is pushing `main`, then the `v0.1.32` tag.
+
 ### 2026-12-18: Multiple custom sounds
 
 - The Sounds section lists up to 20 custom sounds, one line each: file,
@@ -76,7 +88,7 @@ status. Entries from shipped releases are in `docs/development-history.md`.
   stays as the first.
 - Tested as uncommitted changes on `7852c04`. No version change.
 - Local: all Lua suites pass through Lupa. Docker was not running, so luacheck
-  and the rest of `scripts/check.sh` are pending.
+  ran only in CI.
 - Client link restored on request, with the client running: CurseForge had
   replaced the junction with a real 0.1.31 folder (same code as the tag, apart
   from line endings). Moved to `<workspace>/addon-deployment-backups/
