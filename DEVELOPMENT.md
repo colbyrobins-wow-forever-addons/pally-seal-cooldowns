@@ -66,38 +66,19 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
-### 2026-12-19: 0.1.33 release preparation
+### 2026-12-19: Carried forward from 0.1.33
 
-- User reported the Echo timer works in game and asked to ship the next
-  release. 0.1.33 follows the 0.1.x pattern. The cases not individually
-  reported are in the entry below.
-- Scope since `v0.1.32`: the Echo timer (`b15f9b7`).
-- Updated the TOC, README version, `release/changelog-0.1.33.md`,
-  `release/UPLOAD-GUIDE.md`, and `release/curseforge-description.md`. Runtime
-  files match `b15f9b7` apart from the TOC version.
-- `scripts/check.ps1`, including luacheck, passes on the release content.
-
-### 2026-12-19: Echo timer
-
-- **Show Echo timer** (off by default) shows the seconds left on the stored
-  Echoes just right of the emblem, or above the Echo border on the icon
-  layouts. It uses Blizzard's own duration text, so it should stay
-  right in combat.
-- Tested uncommitted on base commit `02f05f0`. `scripts/check.ps1` passes.
-- In game: the user reported that it works, without details (layout and client
-  build not stated). Not individually confirmed: its restart on each landed
-  hit, its end when Echoes expire or are unleashed, the icon layouts, **Above
-  bar**, the winged crest on a narrow bar, and the setting after `/reload`.
-
-### 2026-12-18: Carried forward from 0.1.32
-
-- Published `v0.1.32` by tag (history entry "Pally Seal Cooldowns 0.1.32
+- Published `v0.1.33` by tag (history entry "Pally Seal Cooldowns 0.1.33
   release"). Not yet confirmed on the CurseForge file feed.
 - The CurseForge project description is updated by hand from
-  `release/curseforge-description.md`; not done for 0.1.25 through 0.1.32.
+  `release/curseforge-description.md`; not done for 0.1.25 through 0.1.33.
 - The CurseForge app manages this addon on the dev client and has replaced the
-  junction before. Check `git status` and relink after it updates to 0.1.32,
+  junction before. Check `git status` and relink after it updates to 0.1.33,
   or stop CurseForge managing it there.
+- In game, not individually reported from 0.1.33: the Echo timer's restart on
+  each landed hit, its end when Echoes expire or are unleashed, the icon
+  layouts, **Above bar**, the winged crest on a narrow bar, and the setting
+  after `/reload`.
 - In game, not individually reported from 0.1.32: removing a middle custom
   sound, the messages for a wrong or refused file, the 20-sound limit, and
   custom sounds after `/reload`.
