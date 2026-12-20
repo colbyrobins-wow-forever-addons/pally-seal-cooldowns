@@ -66,32 +66,14 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
-### 2026-12-19: 0.1.34 release preparation
+### 2026-12-19: Carried forward from 0.1.34
 
-- User confirmed the Echo timer fix in game and asked to ship 0.1.34.
-- Scope since `v0.1.33`: Echo timer rounding (`636c3ac`).
-- Updated the TOC, README version, `release/changelog-0.1.34.md`, and
-  `release/UPLOAD-GUIDE.md`. Runtime files match `636c3ac` apart from the TOC
-  version.
-- `scripts/check.ps1`, including luacheck, passes on the release content.
-
-### 2026-12-19: Echo timer rounding
-
-- User report on 0.1.33: the Echo timer seems 1 second off from the game's own
-  timer. Likely cause: it rounded up, while buff icon times round down. It now
-  rounds down, so it reads 0 in its last second. The seal countdown still
-  rounds up.
-- Tested uncommitted on `5bba68b`. `scripts/check.ps1` passes.
-- In game, 2026-12-19: the user confirmed it works.
-
-### 2026-12-19: Carried forward from 0.1.33
-
-- Published `v0.1.33` by tag (history entry "Pally Seal Cooldowns 0.1.33
+- Published `v0.1.34` by tag (history entry "Pally Seal Cooldowns 0.1.34
   release"). Not yet confirmed on the CurseForge file feed.
 - The CurseForge project description is updated by hand from
-  `release/curseforge-description.md`; not done for 0.1.25 through 0.1.33.
+  `release/curseforge-description.md`; not done for 0.1.25 through 0.1.34.
 - The CurseForge app manages this addon on the dev client and has replaced the
-  junction before. Check `git status` and relink after it updates to 0.1.33,
+  junction before. Check `git status` and relink after it updates to 0.1.34,
   or stop CurseForge managing it there.
 - In game, not individually reported from 0.1.33: the Echo timer's restart on
   each landed hit, its end when Echoes expire or are unleashed, the icon

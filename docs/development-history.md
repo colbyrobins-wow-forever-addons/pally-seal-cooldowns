@@ -6,6 +6,33 @@ was then. Current process and open work are in `DEVELOPMENT.md`.
 
 ## Development log
 
+### 2026-12-19: Pally Seal Cooldowns 0.1.34 release
+
+- At the user's request, `main` (through `a1b62a2`, "Prepare Pally Seal
+  Cooldowns 0.1.34 release") and then tag `v0.1.34` were pushed by name. The
+  tag's release workflow passed (check and release jobs), the CurseForge
+  upload printed "Success!", and the GitHub Release has
+  `PallySealCooldowns-v0.1.34-forever.zip` (105 files; contents match the
+  archive built from the tag). Not yet confirmed on the CurseForge file feed.
+
+### 2026-12-19: 0.1.34 release preparation
+
+- User confirmed the Echo timer fix in game and asked to ship 0.1.34.
+- Scope since `v0.1.33`: Echo timer rounding (`636c3ac`).
+- Updated the TOC, README version, `release/changelog-0.1.34.md`, and
+  `release/UPLOAD-GUIDE.md`. Runtime files match `636c3ac` apart from the TOC
+  version.
+- `scripts/check.ps1`, including luacheck, passes on the release content.
+
+### 2026-12-19: Echo timer rounding
+
+- User report on 0.1.33: the Echo timer seems 1 second off from the game's own
+  timer. Likely cause: it rounded up, while buff icon times round down. It now
+  rounds down, so it reads 0 in its last second. The seal countdown still
+  rounds up.
+- Tested uncommitted on `5bba68b`. `scripts/check.ps1` passes.
+- In game, 2026-12-19: the user confirmed it works.
+
 ### 2026-12-19: Pally Seal Cooldowns 0.1.33 release
 
 - At the user's request, `main` (through `913b68b`, "Prepare Pally Seal
