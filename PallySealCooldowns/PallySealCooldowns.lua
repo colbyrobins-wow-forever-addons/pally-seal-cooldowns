@@ -451,6 +451,7 @@ local function PreviewAura(now)
 end
 
 local function Render()
+    addon.UpdateEchoAlertSeal(addon.ActiveSealName())
     if nativeDisplay then
         nativeDisplay:UpdateCombat(inCombat)
         -- An alerts-only frame is invisible but must keep polling. The sample

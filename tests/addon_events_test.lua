@@ -638,7 +638,12 @@ scripts.OnUpdate(widget, 0.5)
 assert(counterText == "?" and not cooldownShown,
     "Expired combat estimate stays unavailable instead of falsely missing")
 assert(soundCount == soundsBefore, "Unknown expiration must not play missing audio")
+local alertSeal
+local updateAlertSeal = addon.UpdateEchoAlertSeal
+addon.UpdateEchoAlertSeal = function(name) alertSeal = name return updateAlertSeal(name) end
 scripts.OnEvent(widget, "UNIT_SPELLCAST_SUCCEEDED", "player", "switch", 20154)
+assert(alertSeal == "Seal 20154", "The cast itself tells the screen alert the new seal")
+addon.UpdateEchoAlertSeal = updateAlertSeal
 now = 133231
 scripts.OnUpdate(widget, 0.5)
 assert(counterText ~= "!" and cooldownShown, "Switching seals survives empty combat queries")

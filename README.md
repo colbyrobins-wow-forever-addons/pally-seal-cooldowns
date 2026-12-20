@@ -186,12 +186,11 @@ of two seals at once draw over each other.
 
 **Show screen alert at 3 Echoes** (under **Unsealed Wrath**, any layout, off by
 default) puts a large pulsing **\<SWITCH SEALS!\>** on the screen, in the stored
-seal's color, while you hold 3 Echoes. It goes away when they are unleashed or
-expire. **Alert message** replaces the text with your own, up to 40 characters;
+seal's color, while you hold 3 Echoes. It goes away when you change seals, or
+when the Echoes are unleashed or expire. **Alert message** replaces the text with your own, up to 40 characters;
 leave it empty for the default. **Reset alert to default** restores the message,
 size, and height. **Alert text size** and **Alert height** adjust it, showing a sample for
-a few seconds. Blizzard supplies the stack count, so it is right in combat. It
-stays after you change seals until a hit unleashes the Echoes.
+a few seconds. Blizzard supplies the stack count, so it is right in combat.
 
 **Unsealed Wrath** sounds (any layout, off by default): **Play sound at
 3 Echoes** and **Play sound when Echoes are unleashed**, each with its own sound

@@ -3,13 +3,14 @@ local _, addon = ...
 -- Echo of <Seal> buffs from the Retribution talent Twist of Light (1310735).
 -- IDs as Blizzard's Cooldown Manager links them, with each seal's color and
 -- icon (file IDs from the Forever spell data; each Echo shares its seal's).
+-- seal is the key of the seal in addon.SealGroups that stores it.
 addon.EchoSeals = {
-    {id = 1311701, color = {1, 0.35, 0.2}, icon = 135957},   -- Fury
-    {id = 1311703, color = {1, 0.6, 0.1}, icon = 132347},    -- Command
-    {id = 1311704, color = {1, 0.9, 0.4}, icon = 132325},    -- Righteousness
-    {id = 1311705, color = {0.7, 0.45, 1}, icon = 135971},   -- Justice
-    {id = 1328198, color = {1, 1, 0.75}, icon = 135917},     -- Light
-    {id = 1328206, color = {0.35, 0.65, 1}, icon = 135960},  -- Wisdom
+    {seal = "fury", id = 1311701, color = {1, 0.35, 0.2}, icon = 135957},
+    {seal = "command", id = 1311703, color = {1, 0.6, 0.1}, icon = 132347},
+    {seal = "righteousness", id = 1311704, color = {1, 0.9, 0.4}, icon = 132325},
+    {seal = "justice", id = 1311705, color = {0.7, 0.45, 1}, icon = 135971},
+    {seal = "light", id = 1328198, color = {1, 1, 0.75}, icon = 135917},
+    {seal = "wisdom", id = 1328206, color = {0.35, 0.65, 1}, icon = 135960},
 }
 addon.EchoMaxStacks = 3
 addon.EchoDuration = 15
@@ -387,18 +388,24 @@ end
 
 -- The screen alert at 3 Echoes: large text on the screen, on any layout. Like
 -- the emblem, Blizzard shows it from the stack count, so it is right in combat.
+-- Echoes stay stored after a seal change until a hit unleashes them, so each
+-- Echo's text sits in a frame of ours, shown only while its seal is active.
 -- The message unless the player sets their own (db.echoAlertText).
 addon.EchoAlertText = "<SWITCH SEALS!>"
 local alertSampleSeconds = 3
-local alert = {texts = {}}
+local alert = {texts = {}, holders = {}}
 
 local function CreateAlertFrame()
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:Hide()
     frame:SetSize(artWidth, artHeight)
-    local pulser, pulse = CreatePulser(frame, 0.45, 1)
+    return frame
+end
+
+local function CreateAlertPulser(parent)
+    local pulser, pulse = CreatePulser(parent, 0.45, 1)
     pulser:SetScript("OnShow", function() pulse:Play() end)
-    return frame, pulser
+    return pulser
 end
 
 local function CreateAlertText(parent, anchor, color)
@@ -421,15 +428,18 @@ local function PlaceAlert(frame, db)
 end
 
 local function CreateNativeAlert()
-    local frame, pulser = CreateAlertFrame()
+    local frame = CreateAlertFrame()
     frame:SetFrameStrata("HIGH")
-    local container = CreateFrame("AuraContainer", nil, pulser, "CustomAuraContainerTemplate")
-    container:SetEnabled(false)
-    container:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None)
-    container:SetPoint("TOPLEFT", frame, "TOPLEFT")
-    container:SetUnit("player")
-    local texts = {}
+    local texts, holders = {}, {}
     for _, seal in ipairs(addon.EchoSeals) do
+        local holder = CreateFrame("Frame", nil, frame)
+        holder:SetAllPoints(frame)
+        local container = CreateFrame("AuraContainer", nil, CreateAlertPulser(holder), "CustomAuraContainerTemplate")
+        container:SetEnabled(false)
+        container:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None)
+        container:SetPoint("TOPLEFT", frame, "TOPLEFT")
+        container:SetUnit("player")
+        holders[#holders + 1] = {seal = seal.seal, frame = holder, container = container}
         container:AddAuraSlot("EchoAlert" .. seal.id, "HELPFUL", {
             candidateFilters = {includeSpellIDs = {[seal.id] = true}},
             initializeFrame = function(button)
@@ -441,16 +451,36 @@ local function CreateNativeAlert()
             end,
         })
     end
-    return frame, container, texts
+    return frame, holders, texts
+end
+
+local function GateAlert()
+    for _, holder in ipairs(alert.holders) do
+        holder.frame:SetShown(alert.seal == nil or alert.seal == holder.seal)
+    end
+    if addon.DebugEnabled() and alert.db then
+        addon.DebugRecord(alert.db, "echo", "alert seal=" .. tostring(alert.seal) .. " frames=" .. #alert.holders)
+    end
+end
+
+-- Hides the alert for Echoes of any seal but the active one: the seal has
+-- already been switched. Only our own frames are shown or hidden, as the tracker's
+-- root is in combat. They sit outside the pulse: setting alpha inside it did not
+-- hide the text in game. An unknown seal keeps the last known one, as only a seal cast,
+-- which is always seen, changes it; until one is known, every Echo alerts.
+function addon.UpdateEchoAlertSeal(sealName)
+    local group = addon.SealGroupForName(sealName)
+    if not group or group.key == alert.seal then return end
+    alert.seal = group.key
+    GateAlert()
 end
 
 -- A few seconds of the alert, above the settings window, after a change to it.
 local function ShowAlertSample(db)
     if not alert.sample then
-        local pulser
-        alert.sample, pulser = CreateAlertFrame()
+        alert.sample = CreateAlertFrame()
         alert.sample:SetFrameStrata("TOOLTIP")
-        alert.sampleText = CreateAlertText(pulser, alert.sample, addon.EchoSeals[1].color)
+        alert.sampleText = CreateAlertText(CreateAlertPulser(alert.sample), alert.sample, addon.EchoSeals[1].color)
     end
     StyleAlertText(alert.sampleText, db)
     PlaceAlert(alert.sample, db)
@@ -464,6 +494,7 @@ end
 
 -- settingsOpen: show a sample when the alert's settings change.
 function addon.UpdateEchoAlert(db, settingsOpen, message)
+    alert.db = db
     local shown = db.echoAlert == true
     local key = tostring(shown) .. ":" .. db.echoAlertSize .. ":" .. db.echoAlertHeight
         .. ":" .. (db.echoAlertText or "")
@@ -476,21 +507,23 @@ function addon.UpdateEchoAlert(db, settingsOpen, message)
     addon.EchoAlertPending = InCombatLockdown ~= nil and InCombatLockdown() == true
     if addon.EchoAlertPending then return end
     if shown and not alert.frame and not alert.failed then
-        local ok, frame, container, texts = pcall(CreateNativeAlert)
-        if ok then alert.frame, alert.container, alert.texts = frame, container, texts
+        local ok, frame, holders, texts = pcall(CreateNativeAlert)
+        if ok then
+            alert.frame, alert.holders, alert.texts = frame, holders, texts
+            GateAlert()
         else
             alert.failed = true
             message("Screen alert at 3 Echoes unavailable on this client.")
         end
     end
     if not alert.frame then return end
-    alert.container:SetEnabled(false)
+    for _, holder in ipairs(alert.holders) do holder.container:SetEnabled(false) end
     if shown then
         PlaceAlert(alert.frame, db)
         for _, text in ipairs(alert.texts) do StyleAlertText(text, db) end
     end
     alert.frame:SetShown(shown)
-    alert.container:SetEnabled(shown)
+    for _, holder in ipairs(alert.holders) do holder.container:SetEnabled(shown) end
 end
 
 -- The fallback tracker and the settings sample: the same art, filled by Lua.

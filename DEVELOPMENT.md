@@ -66,6 +66,23 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-19: Screen alert ends on a seal change
+
+- User report on 0.1.35: the screen alert sometimes stayed after switching
+  seals. It followed only the stack count, and Echoes stay stored until a hit
+  with the new seal lands, so a miss or being out of range kept it up.
+- The alert for an Echo now shows only while that Echo's seal is active.
+  Switching back while 3 Echoes are still stored shows it again.
+- Tested uncommitted on `6878c0e`; no version change. `scripts/check.ps1` passes.
+- In game, first build: the alert still stayed until the Echoes were used. The
+  debug log shows the cast recognized in combat, so the likely cause is the
+  alpha set on frames inside the pulse animation (not confirmed). Each Echo's
+  alert is now shown or hidden whole, from outside its own pulse, and
+  `/psc debug on` logs "echo alert seal=" on each change.
+- In game, second build, 2026-12-19: the user confirmed it works and accepted
+  it. Not individually reported: switching back while 3 Echoes are stored, the
+  new seal's color, and the Blizzard Cooldown Manager layout.
+
 ### 2026-12-19: Carried forward from 0.1.35
 
 - Published `v0.1.35` by tag (history entry "Pally Seal Cooldowns 0.1.35

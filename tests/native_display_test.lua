@@ -92,7 +92,7 @@ local function Widget(kind)
         if key == "SetDurationBar" then return function(self, bar, options)
             self.boundBar, self.barOptions = bar, options
         end end
-        if key == "AddAuraSlot" then return function(_, name, filter, options)
+        if key == "AddAuraSlot" then return function(container, name, filter, options)
             local echo = name:find("^Echo") ~= nil
             local sealFill = name:find("^SealFill") ~= nil
             if failFills and sealFill then error("Seal fill slot unavailable") end
@@ -100,6 +100,7 @@ local function Widget(kind)
                 or (options.candidateFilters.includeSpellIDs[20375] == true) ~= echo))
             local button = Widget("NativeButton")
             button.spellIDs = options.candidateFilters.includeSpellIDs
+            button.container = container
             slots[name] = button
             options.initializeFrame(button)
         end end
@@ -121,9 +122,11 @@ local function Widget(kind)
     return created
 end
 C_CurveUtil = {CreateColorCurve = function() return Widget("Curve") end}
-CreateFrame = function(kind, _, _, template)
+CreateFrame = function(kind, _, parent, template)
     assert(template ~= "BackdropTemplate", "Native descendants must not install backdrop size callbacks")
-    return Widget(kind)
+    local created = Widget(kind)
+    created.createdIn = parent
+    return created
 end
 C_Texture = {GetAtlasInfo = function() return {} end}
 local root = Widget("Root")
@@ -627,6 +630,35 @@ end
 local alertFrame = alertStrings[1].point[2]
 assert(alertFrame.shown and alertFrame.point[2] == UIParent and alertFrame.point[5] == 160)
 assert(alertStrings[1].font[2] == 36)
+-- Echoes outlive a seal change until a hit lands, so the alert also follows the
+-- active seal, in combat too. Before a seal is known, every Echo alerts.
+C_Spell = {GetSpellName = function(id) return "Seal " .. id end}
+local function Alerting(id)
+    local container = slots["EchoAlert" .. id].container
+    assert(container.enabled)
+    local holder = container.createdIn.createdIn
+    assert(holder.createdIn == alertFrame, "Hidden from outside the pulse")
+    return holder.shown
+end
+for _, seal in ipairs(addon.EchoSeals) do assert(Alerting(seal.id), "Unknown seal: every Echo alerts") end
+combat = true
+addon.UpdateEchoAlertSeal("Seal 20375")
+assert(Alerting(1311703) and not Alerting(1311704), "Command's Echoes alert while Command is active")
+addon.UpdateEchoAlertSeal("Seal 20154")
+assert(not Alerting(1311703) and Alerting(1311704), "Switching to Righteousness ends Command's alert")
+addon.UpdateEchoAlertSeal(nil)
+assert(not Alerting(1311703) and Alerting(1311704), "Losing track of the seal does not bring it back")
+addon.UpdateEchoAlertSeal("Seal 20920")
+assert(Alerting(1311703), "Any rank; switching back alerts again")
+addon.UpdateEchoAlertSeal("Seal 21082")
+for _, seal in ipairs(addon.EchoSeals) do assert(not Alerting(seal.id), "Crusader stores no Echo") end
+for _, seal in ipairs(addon.EchoSeals) do
+    for _, group in ipairs(addon.SealGroups) do
+        addon.UpdateEchoAlertSeal("Seal " .. group.base)
+        assert(Alerting(seal.id) == (group.key == seal.seal))
+    end
+end
+combat = false
 -- Changing it with settings open shows a sample; only the last change's timer hides it.
 db.echoAlertSize, db.echoAlertHeight = 50, -100
 addon.UpdateEchoAlert(db, true, Message)
