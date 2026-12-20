@@ -79,6 +79,8 @@ addon.MissingIcons = {
     {key = "righteousness", label = "Seal of Righteousness", path = "Interface\\Icons\\Ability_ThunderBolt"},
     {key = "command", label = "Seal of Command", path = "Interface\\Icons\\Ability_Warrior_InnerRage"},
     {key = "crusader", label = "Seal of the Crusader", path = "Interface\\Icons\\Spell_Holy_HolySmite"},
+    -- File ID from the Forever spell data, as in addon.EchoSeals.
+    {key = "fury", label = "Seal of Fury", path = 135957},
     {key = "justice", label = "Seal of Justice", path = "Interface\\Icons\\Spell_Holy_SealOfWrath"},
     {key = "light", label = "Seal of Light", path = "Interface\\Icons\\Spell_Holy_HealingAura"},
     {key = "wisdom", label = "Seal of Wisdom", path = "Interface\\Icons\\Spell_Holy_RighteousnessAura"},

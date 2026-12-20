@@ -66,6 +66,14 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-20: Seal of Fury placeholder icon
+
+- **Placeholder icon** offers Seal of Fury, the one seal it was missing.
+- Tested in game uncommitted on `81f1ac1` and accepted ("it works in game"); no
+  version change. Not individually reported: each layout that shows the icon,
+  and the choice after `/reload`.
+- Lua and Python tests pass locally; luacheck not run (Docker was off).
+
 ### 2026-12-19: Carried forward from 0.1.36
 
 - Published `v0.1.36` by tag (history entry "Pally Seal Cooldowns 0.1.36

@@ -312,6 +312,10 @@ assert(addon.DescribeBlizzardSwing()[1]:find("unreadable", 1, true), "Unreadable
 SwingTimerMainHandFrame, UIParent = nil, nil
 assert(addon.MissingIconPath({missingIcon = "might"}):find("Spell_Holy_SealOfMight", 1, true))
 assert(addon.MissingIconPath({missingIcon = "command"}):find("Ability_Warrior_InnerRage", 1, true))
+local furyIconDb = {missingIcon = "fury"}
+addon.NormalizeDisplayOptions(furyIconDb)
+assert(furyIconDb.missingIcon == "fury" and addon.MissingIconPath(furyIconDb) == 135957,
+    "Seal of Fury is a placeholder choice and survives loading")
 -- Swing bar seal icon: off by default; it takes a square of the inset and
 -- the fill, label room, and swing line start after it.
 local swingIconDb = {displayStyle = "swing", swingIcon = "yes", echoPosition = "above"}
