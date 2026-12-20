@@ -123,6 +123,7 @@ local order = {
     {"CheckButton", "Play missing-seal sound"},
     {"CheckButton", "Missing sound only in combat"},
     {"Button", "Missing sound: "},
+    {"CheckButton", "Show screen alert at 3 Echoes"},
     {"CheckButton", "Play sound at 3 Echoes"},
     {"Button", "3 Echoes sound: "},
     {"CheckButton", "Play sound when Echoes are unleashed"},
@@ -184,9 +185,9 @@ local counts = {}
 for _, widget in ipairs(widgets) do
     counts[widget.kind] = (counts[widget.kind] or 0) + 1
 end
-assert(counts.EditBox == counts.Slider + 2 * addon.MaxCustomSounds,
-    "Every slider has a value box, plus each custom slot's name and path")
-assert(counts.CheckButton == 24 and counts.Slider == 10, "No controls are lost")
+assert(counts.EditBox == counts.Slider + 2 * addon.MaxCustomSounds + 1,
+    "Every slider has a value box, plus each custom slot's name and path, and the alert message")
+assert(counts.CheckButton == 25 and counts.Slider == 12, "No controls are lost")
 assert(counts.ScrollFrame == 1, "All settings share one scrolling page")
 
 -- General page.
@@ -1110,6 +1111,7 @@ for _, kept in ipairs({{"Slider", "Warning time: "}, {"CheckButton", "Play refre
     {"CheckButton", "Refresh sound only in combat"}, {"Button", "Refresh sound: "}, {"Button", "Audio channel: "},
     {"CheckButton", "Play missing-seal sound"},
     {"CheckButton", "Missing sound only in combat"}, {"Button", "Missing sound: "},
+    {"CheckButton", "Show screen alert at 3 Echoes"},
     {"CheckButton", "Play sound at 3 Echoes"}, {"Button", "3 Echoes sound: "},
     {"CheckButton", "Play sound when Echoes are unleashed"}, {"Button", "Unleash sound: "},
 }) do
@@ -1122,6 +1124,42 @@ local warningSlider = Find("Slider", "Warning time: ")
 assert(Top(warningSlider) == HeadingTop("Refresh warning") - 34, "The warning time leads the refresh alert")
 assert(Top(Find("CheckButton", "Play refresh warning sound")) == Top(warningSlider) - 60,
     "Refresh sounds close the gap left by the warning color")
+assert(not Shown("Slider", "Alert text size: ") and not Shown("Slider", "Alert height: "))
+db.echoAlert = true
+panel:Synchronize()
+assert(Shown("Slider", "Alert text size: ") and Shown("Slider", "Alert height: "), "The alert's options follow it")
+local messageBox
+for _, widget in ipairs(widgets) do
+    local placeholder = widget.kind == "EditBox" and rawget(widget, "placeholder")
+    if placeholder and placeholder.value == addon.EchoAlertText then messageBox = widget end
+end
+assert(messageBox.shown and messageBox.value == "" and messageBox.placeholder.shown, "Empty shows the default in gray")
+local appliedBefore = applied
+messageBox.value = "  Twist |cffff0000now  "
+messageBox.scripts.OnEnterPressed(messageBox)
+assert(db.echoAlertText == "Twist cffff0000now" and applied == appliedBefore + 1, "Color codes cannot break the text")
+messageBox.scripts.OnEditFocusLost(messageBox)
+assert(applied == appliedBefore + 1, "Leaving the box unchanged applies nothing")
+messageBox.value = "typo"
+messageBox.scripts.OnEscapePressed(messageBox)
+assert(messageBox.value == "Twist cffff0000now", "Escape discards the edit")
+messageBox.value = string.rep("a", 60)
+messageBox.scripts.OnEditFocusLost(messageBox)
+assert(#db.echoAlertText == 40, "Long messages are cut")
+messageBox.value = ""
+messageBox.scripts.OnEnterPressed(messageBox)
+assert(db.echoAlertText == nil and messageBox.placeholder.shown, "Empty brings back the default")
+db.echoAlertText, db.echoAlertSize, db.echoAlertHeight = "Twist", 60, -50
+panel:Synchronize()
+local resetAlert = Find("Button", "Reset alert to default")
+appliedBefore = applied
+resetAlert.scripts.OnClick(resetAlert)
+assert(resetAlert.shown and db.echoAlertText == nil and db.echoAlertSize == 36 and db.echoAlertHeight == 160
+    and db.echoAlert and applied == appliedBefore + 1, "Reset restores the alert's look and leaves it on")
+assert(messageBox.value == "" and Find("Slider", "Alert text size: ").value == 36
+    and Find("Slider", "Alert height: ").value == 160, "Reset updates the controls")
+db.echoAlert = false
+panel:Synchronize()
 warningSlider:SetValue(12)
 assert(db.threshold == 12, "The refresh warning time can be changed in this layout")
 warningSlider:SetValue(8)

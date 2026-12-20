@@ -66,6 +66,25 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-19: Screen alert at 3 Echoes
+
+- **Show screen alert at 3 Echoes** (off by default) shows a large pulsing
+  "<SWITCH SEALS!>" while 3 Echoes are stored, on any layout, with message, size,
+  and height settings. Blizzard's stack count gates it, as for the emblem's third piece.
+- Tested uncommitted on `39af192`. `scripts/check.ps1` passes.
+- At 22:34 the client's junction was replaced by a real folder holding an
+  unmodified 0.1.32, most likely by the CurseForge app. The 91 tracked
+  `Emblems` and `Sounds` files were deleted from the working tree through it
+  and restored from `HEAD`. Relinked on request with the client running: the
+  folder moved to `<workspace>/addon-deployment-backups/
+  PallySealCooldowns-before-junction-39af192-cd222531-6790-478e-8235-02cb6cd89847`;
+  all 105 files match by SHA-256, and files read through the junction
+  match the source.
+- In game, 2026-12-19: the user confirmed it works and accepted it. Not
+  individually reported: its end on unleash and on expiry, turning it on in
+  combat, a custom message, **Reset alert to default**, and the Blizzard
+  Cooldown Manager layout.
+
 ### 2026-12-19: Carried forward from 0.1.34
 
 - Published `v0.1.34` by tag (history entry "Pally Seal Cooldowns 0.1.34

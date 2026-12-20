@@ -162,15 +162,15 @@ local customSounds, customSoundCount = {}, 1
 
 -- A name as typed, trimmed, without the "|" that starts the game's text
 -- codes, and short enough for a menu. Nil when nothing is left.
-function addon.CleanSoundName(text)
+function addon.CleanSoundName(text, limit)
     if type(text) ~= "string" then return nil end
     local name = text:gsub("|", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
-    -- Cut at 32 characters, not bytes, so a letter such as "é" (two bytes)
+    -- Cut at 32 characters (or limit), not bytes, so a letter such as "é" (two bytes)
     -- is never split; each character starts with a non-continuation byte.
     local count = 0
     for start in name:gmatch("()[^\128-\191]") do
         count = count + 1
-        if count > 32 then
+        if count > (limit or 32) then
             name = name:sub(1, start - 1)
             break
         end
@@ -1150,6 +1150,59 @@ function addon.CreateSettings(db, apply, frameName)
     CustomNote("missing")
     -- Unsealed Wrath: counted from melee swings, since Echo auras are secret in combat.
     Section("Unsealed Wrath")
+    Checkbox("Show screen alert at 3 Echoes", "echoAlert", true, false)
+    local function ScreenAlert() return db.echoAlert == true end
+    -- Enter or leaving the box saves the message; empty brings back the default.
+    local messageTitle = content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    messageTitle:SetText("Alert message (empty for the default):")
+    local message = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
+    message:SetSize(280, 20)
+    message:SetAutoFocus(false)
+    message:SetMaxLetters(40)
+    local messageHint = message:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    messageHint:SetPoint("LEFT", 2, 0)
+    messageHint:SetText(addon.EchoAlertText)
+    message.placeholder = messageHint
+    local function ShowMessageHint() messageHint:SetShown((message:GetText() or "") == "") end
+    local function ResetMessage()
+        message:SetText(db.echoAlertText or "")
+        message:SetCursorPosition(0)
+        ShowMessageHint()
+    end
+    local function CommitMessage()
+        local typed = addon.CleanSoundName(message:GetText(), 40)
+        if typed ~= db.echoAlertText then
+            db.echoAlertText = typed
+            apply()
+        end
+        ResetMessage()
+    end
+    message:SetScript("OnTextChanged", ShowMessageHint)
+    message:SetScript("OnEnterPressed", function(self)
+        CommitMessage()
+        self:ClearFocus()
+    end)
+    message:SetScript("OnEscapePressed", function(self)
+        ResetMessage()
+        self:ClearFocus()
+    end)
+    message:SetScript("OnEditFocusLost", CommitMessage)
+    controls[#controls + 1] = ResetMessage
+    When(Row({messageTitle, message}, 50, function(at)
+        messageTitle:ClearAllPoints()
+        messageTitle:SetPoint("TOPLEFT", 26, at)
+        message:ClearAllPoints()
+        message:SetPoint("TOPLEFT", 32, at - 20)
+    end), ScreenAlert)
+    When(Slider("Alert text size: ", "echoAlertSize", 16, 72, 1, "%d"), ScreenAlert)
+    When(Slider("Alert height: ", "echoAlertHeight", -400, 400, 10, "%d px from screen center"), ScreenAlert)
+    When(ActionButton("Reset alert to default", 170, function()
+        db.echoAlertText, db.echoAlertSize, db.echoAlertHeight = nil, nil, nil
+        addon.NormalizeDisplayOptions(db)
+        apply()
+        panel:Synchronize()
+    end), ScreenAlert)
+    When(Hint("Changing these shows the alert for a few seconds."), ScreenAlert)
     Checkbox("Play sound at 3 Echoes", "echoMaxSound", true, false)
     Selector("3 Echoes sound: ", "echoMaxSoundChoice", addon.SoundOptions,
         TestSound("echoMax"), TestSound("echoMax"))

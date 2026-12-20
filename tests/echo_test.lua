@@ -26,6 +26,11 @@ addon.NormalizeDisplayOptions(db)
 assert(db.echoEmblem == "none" and db.echoPulse and addon.EchoLayout(db) == nil, "Off by default")
 local bad = {echoEmblem = "sparkles", echoPulse = false}
 addon.NormalizeDisplayOptions(bad)
+assert(bad.echoAlert == false and bad.echoAlertSize == 36 and bad.echoAlertHeight == 160)
+bad.echoAlertSize, bad.echoAlertHeight, bad.echoAlertText = 500, -9999, "  "
+addon.NormalizeDisplayOptions(bad)
+assert(bad.echoAlertSize == 72 and bad.echoAlertHeight == -400, "Alert settings are kept in range")
+assert(bad.echoAlertText == nil, "A blank message is the default")
 assert(bad.echoEmblem == "none" and bad.echoBorder == false and bad.echoPulse == false)
 
 -- Centered on the bar, sized by it, with every art file present.

@@ -46,6 +46,7 @@ end
 local function ApplyPosition()
     -- Sounds only, so they follow the settings even while the layout waits for combat to end.
     addon.UpdateEchoSounds(db)
+    addon.UpdateEchoAlert(db, previewWanted, Message)
     if nativeDisplay and InCombatLockdown and InCombatLockdown() then
         pendingNativeSettings = true
         return
@@ -953,6 +954,7 @@ frame:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
             if nativeDisplay then OnNativeDisplayReady() end
         end
         if nativeDisplay and pendingNativeSettings then ApplyPosition() end
+        if addon.EchoAlertPending then addon.UpdateEchoAlert(db, false, Message) end
         addon.RegisterSettings(db, ApplySettings)
         if event == "PLAYER_ENTERING_WORLD" then
             worldEntered = true

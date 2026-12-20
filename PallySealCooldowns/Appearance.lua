@@ -253,6 +253,13 @@ function addon.NormalizeDisplayOptions(db)
     db.echoSealBox = db.echoSealBox == true
     db.echoPulse = db.echoPulse ~= false
     db.echoTimer = db.echoTimer == true
+    db.echoAlert = db.echoAlert == true
+    -- nil shows the default message.
+    if type(db.echoAlertText) ~= "string" or not db.echoAlertText:find("%S") then db.echoAlertText = nil end
+    local alertSize = addon.IsFiniteNumber(db.echoAlertSize) and db.echoAlertSize or 36
+    db.echoAlertSize = math.floor(math.max(16, math.min(72, alertSize)) + 0.5)
+    local alertHeight = addon.IsFiniteNumber(db.echoAlertHeight) and db.echoAlertHeight or 160
+    db.echoAlertHeight = math.floor(math.max(-400, math.min(400, alertHeight)) + 0.5)
     addon.NormalizeSwingFonts(db)
     local width = addon.IsFiniteNumber(db.swingWidth) and db.swingWidth or addon.SwingDefaultWidth
     db.swingWidth = math.floor(math.max(213, math.min(852, width)) + 0.5)

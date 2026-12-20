@@ -10,6 +10,7 @@ Keep track of your paladin seals with clear countdowns, refresh reminders, and a
 - **Seal changes:** native bindings update the icon, name, countdown, and bar when the active seal changes. The fallback tracker uses cast estimates.
 - **Twist of Light Echoes:** optional displays light one piece per Echo stack, up to three, in the stored seal's color, and pulse at three. The bar layouts show a winged crest, wax seals, three gems, or the echoed seal's icon in three circles or squares, optionally beside a box holding your active seal; on the small and swing timer bars the emblem sits in the middle or above the bar; the icon layouts light a border around the icon. An optional **Echo timer** counts down the seconds left on your Echoes. Blizzard supplies the stack count and timer, so they work in combat.
 - **Swing timer bar extras:** optionally show the active seal's name instead of "Seal Timer", the active seal's icon at the bar's left, a bar color for each seal that stays right in combat, and a thin main-hand swing line under the top border that works in combat.
+- **Unsealed Wrath screen alert:** an optional large "<SWITCH SEALS!>" on the screen while you hold 3 Echoes, on any layout and in combat, with your own message if you like and adjustable size and height.
 - **Unsealed Wrath sounds:** optional sounds when you reach 3 Echoes and when they are unleashed, each with its own sound choice. In combat the addon counts your melee hits with the active seal, skipping misses and hits that store no Echo, and checks the count against your real Echoes out of combat.
 
 - **Refresh reminders:** configurable warning threshold, a choice of warning colors, a warning sound that works in combat, and optional countdown numbers that appear only when a refresh is due.
@@ -43,7 +44,7 @@ Settings are one scrolling page in setup order, also available in a movable wind
 - **Position & size:** position lock, size, bar width and height, and where the Essential Cooldowns icon attaches to Blizzard's bar.
 - **What to show:** text, duration bar, Echo emblem or border, swing line, and combat-only visibility.
 - **Refresh warning** and **No seal active:** timing, colors, visuals, and sounds for each alert, with Test buttons.
-- **Unsealed Wrath:** the 3 Echoes and unleash sounds.
+- **Unsealed Wrath:** the 3 Echoes screen alert, and the 3 Echoes and unleash sounds.
 - **Sounds:** the audio channel and up to 20 custom sound files and their names.
 - **Style:** the six presets, fonts, outlines, borders, bar texture, and seal colors for the swing timer bar.
 

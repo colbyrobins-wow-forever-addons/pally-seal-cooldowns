@@ -206,14 +206,14 @@ local function PlaceStage(stage, root, box)
 end
 
 -- Pulses everything inside it. Hiding a frame stops its animations.
-local function CreatePulser(parent)
+local function CreatePulser(parent, low, high)
     local pulser = CreateFrame("Frame", nil, parent)
     pulser:SetAllPoints(parent)
     local group = pulser:CreateAnimationGroup()
     group:SetLooping("BOUNCE")
     local fade = group:CreateAnimation("Alpha")
-    fade:SetFromAlpha(0.1)
-    fade:SetToAlpha(burstAlpha)
+    fade:SetFromAlpha(low or 0.1)
+    fade:SetToAlpha(high or burstAlpha)
     fade:SetDuration(0.45)
     return pulser, group
 end
@@ -231,6 +231,19 @@ local function StyleTimer(text, root, db, box)
     -- ApplyFont treats the current font as the default, so reset it first.
     text:SetFontObject("GameFontHighlightOutline")
     addon.ApplyFont(text, db, border and 0 or math.max(8, math.floor(12 * box.scale + 0.5)))
+end
+
+-- Blizzard shows a bound bar only from minApplications stacks up, with any
+-- art on it. The bar's own fill stays invisible. A button has one bar.
+local function AddFromStacks(button, anchor, stacks, build)
+    local bar = CreateFrame("StatusBar", nil, button)
+    bar:SetSize(artWidth, artHeight)
+    bar:SetPoint("CENTER", anchor, "CENTER")
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetStatusBarColor(0, 0, 0, 0)
+    bar:EnableMouse(false)
+    build(bar)
+    button:SetApplicationBar(bar, {minApplications = stacks, maxApplications = stacks + 1})
 end
 
 -- Blizzard shows each Echo's slots, with its stack count, so they stay right in
@@ -255,18 +268,6 @@ local function CreateNativeSet(stage, art)
     set.pulser, set.pulse = pulser, pulse
     set.container, set.burst = Container(set.frame), Container(pulser)
     local level = stage:GetFrameLevel() + 20
-    -- Blizzard shows a bound bar only from minApplications stacks up, with any
-    -- art on it. The bar's own fill stays invisible. A button has one bar.
-    local function AddFromStacks(button, stacks, build)
-        local bar = CreateFrame("StatusBar", nil, button)
-        bar:SetSize(artWidth, artHeight)
-        bar:SetPoint("CENTER", set.frame, "CENTER")
-        bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-        bar:SetStatusBarColor(0, 0, 0, 0)
-        bar:EnableMouse(false)
-        build(bar)
-        button:SetApplicationBar(bar, {minApplications = stacks, maxApplications = stacks + 1})
-    end
     local function Add(parent, kind, piece, color)
         local part = CreateArt(parent, set.frame, level, kind, piece, color)
         DrawArt(part, art)
@@ -293,13 +294,13 @@ local function CreateNativeSet(stage, art)
         Slot(set.container, "EchoTwo", seal, function(button)
             -- Piece one needs no count: it shows with the Echo itself.
             Piece(button, 1)
-            AddFromStacks(button, 2, function(bar) Piece(bar, 2) end)
+            AddFromStacks(button, set.frame, 2, function(bar) Piece(bar, 2) end)
         end)
         Slot(set.container, "EchoThree", seal, function(button)
-            AddFromStacks(button, 3, function(bar) Piece(bar, 3) end)
+            AddFromStacks(button, set.frame, 3, function(bar) Piece(bar, 3) end)
         end)
         Slot(set.burst, "EchoBurst", seal, function(button)
-            AddFromStacks(button, 3, function(bar) Add(bar, "Burst", nil, seal.color) end)
+            AddFromStacks(button, set.frame, 3, function(bar) Add(bar, "Burst", nil, seal.color) end)
         end)
     end
     return set
@@ -382,6 +383,114 @@ function addon.ApplyNativeEcho(echo, db)
         set.burst:SetEnabled(pulsing)
     end
     ApplyNativeTimer(echo, db, box)
+end
+
+-- The screen alert at 3 Echoes: large text on the screen, on any layout. Like
+-- the emblem, Blizzard shows it from the stack count, so it is right in combat.
+-- The message unless the player sets their own (db.echoAlertText).
+addon.EchoAlertText = "<SWITCH SEALS!>"
+local alertSampleSeconds = 3
+local alert = {texts = {}}
+
+local function CreateAlertFrame()
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:Hide()
+    frame:SetSize(artWidth, artHeight)
+    local pulser, pulse = CreatePulser(frame, 0.45, 1)
+    pulser:SetScript("OnShow", function() pulse:Play() end)
+    return frame, pulser
+end
+
+local function CreateAlertText(parent, anchor, color)
+    local text = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightHugeOutline")
+    text:SetPoint("CENTER", anchor, "CENTER")
+    text:SetTextColor(color[1], color[2], color[3])
+    return text
+end
+
+local function StyleAlertText(text, db)
+    -- ApplyFont treats the current font as the default, so reset it first.
+    text:SetFontObject("GameFontHighlightHugeOutline")
+    addon.ApplyFont(text, db, db.echoAlertSize)
+    text:SetText(db.echoAlertText or addon.EchoAlertText)
+end
+
+local function PlaceAlert(frame, db)
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, db.echoAlertHeight)
+end
+
+local function CreateNativeAlert()
+    local frame, pulser = CreateAlertFrame()
+    frame:SetFrameStrata("HIGH")
+    local container = CreateFrame("AuraContainer", nil, pulser, "CustomAuraContainerTemplate")
+    container:SetEnabled(false)
+    container:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None)
+    container:SetPoint("TOPLEFT", frame, "TOPLEFT")
+    container:SetUnit("player")
+    local texts = {}
+    for _, seal in ipairs(addon.EchoSeals) do
+        container:AddAuraSlot("EchoAlert" .. seal.id, "HELPFUL", {
+            candidateFilters = {includeSpellIDs = {[seal.id] = true}},
+            initializeFrame = function(button)
+                button:EnableMouse(false)
+                button:SetAllPoints(frame)
+                AddFromStacks(button, frame, addon.EchoMaxStacks, function(bar)
+                    texts[#texts + 1] = CreateAlertText(bar, frame, seal.color)
+                end)
+            end,
+        })
+    end
+    return frame, container, texts
+end
+
+-- A few seconds of the alert, above the settings window, after a change to it.
+local function ShowAlertSample(db)
+    if not alert.sample then
+        local pulser
+        alert.sample, pulser = CreateAlertFrame()
+        alert.sample:SetFrameStrata("TOOLTIP")
+        alert.sampleText = CreateAlertText(pulser, alert.sample, addon.EchoSeals[1].color)
+    end
+    StyleAlertText(alert.sampleText, db)
+    PlaceAlert(alert.sample, db)
+    alert.sample:Show()
+    local token = (alert.token or 0) + 1
+    alert.token = token
+    C_Timer.After(alertSampleSeconds, function()
+        if alert.token == token then alert.sample:Hide() end
+    end)
+end
+
+-- settingsOpen: show a sample when the alert's settings change.
+function addon.UpdateEchoAlert(db, settingsOpen, message)
+    local shown = db.echoAlert == true
+    local key = tostring(shown) .. ":" .. db.echoAlertSize .. ":" .. db.echoAlertHeight
+        .. ":" .. (db.echoAlertText or "")
+    if settingsOpen and alert.key and alert.key ~= key then
+        if shown then ShowAlertSample(db)
+        elseif alert.sample then alert.sample:Hide() end
+    end
+    alert.key = key
+    -- Blizzard's aura frames can only be built or changed out of combat.
+    addon.EchoAlertPending = InCombatLockdown ~= nil and InCombatLockdown() == true
+    if addon.EchoAlertPending then return end
+    if shown and not alert.frame and not alert.failed then
+        local ok, frame, container, texts = pcall(CreateNativeAlert)
+        if ok then alert.frame, alert.container, alert.texts = frame, container, texts
+        else
+            alert.failed = true
+            message("Screen alert at 3 Echoes unavailable on this client.")
+        end
+    end
+    if not alert.frame then return end
+    alert.container:SetEnabled(false)
+    if shown then
+        PlaceAlert(alert.frame, db)
+        for _, text in ipairs(alert.texts) do StyleAlertText(text, db) end
+    end
+    alert.frame:SetShown(shown)
+    alert.container:SetEnabled(shown)
 end
 
 -- The fallback tracker and the settings sample: the same art, filled by Lua.

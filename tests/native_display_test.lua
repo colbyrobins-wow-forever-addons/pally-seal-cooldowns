@@ -602,6 +602,56 @@ db.echoTimer, db.echoBorder = true, false
 assert(display:Apply(db) and not echo.timer.frame.shown, "No timer without an emblem or border")
 db.echoTimer = false
 db.echoEmblem = "none"
+-- The screen alert at 3 Echoes: off by default, on any layout, gated by stacks.
+UIParent = Widget("UIParent")
+local alertTimers = {}
+C_Timer = {After = function(_, run) alertTimers[#alertTimers + 1] = run end}
+db.displayStyle = "blizzard"
+addon.UpdateEchoAlert(db, false, Message)
+assert(db.echoAlert == false and slots.EchoAlert1311703 == nil, "Nothing built while off")
+db.echoAlert, combat = true, true
+addon.UpdateEchoAlert(db, false, Message)
+assert(addon.EchoAlertPending and slots.EchoAlert1311703 == nil, "Waits for combat to end")
+combat = false
+addon.UpdateEchoAlert(db, false, Message)
+assert(not addon.EchoAlertPending and #alertTimers == 0, "No sample while settings are closed")
+local alertStrings = {}
+for _, text in ipairs(fontStrings) do
+    if rawget(text, "text") == addon.EchoAlertText then alertStrings[#alertStrings + 1] = text end
+end
+assert(#alertStrings == #addon.EchoSeals, "One text per Echo")
+for _, seal in ipairs(addon.EchoSeals) do
+    local options = slots["EchoAlert" .. seal.id].appOptions
+    assert(options.minApplications == 3 and options.maxApplications == 4, "Only at 3 Echoes")
+end
+local alertFrame = alertStrings[1].point[2]
+assert(alertFrame.shown and alertFrame.point[2] == UIParent and alertFrame.point[5] == 160)
+assert(alertStrings[1].font[2] == 36)
+-- Changing it with settings open shows a sample; only the last change's timer hides it.
+db.echoAlertSize, db.echoAlertHeight = 50, -100
+addon.UpdateEchoAlert(db, true, Message)
+assert(alertFrame.point[5] == -100 and alertStrings[1].font[2] == 50)
+local sample = fontStrings[#fontStrings].point[2]
+assert(sample ~= alertFrame and sample.shown and sample.point[5] == -100 and #alertTimers == 1)
+addon.UpdateEchoAlert(db, true, Message)
+assert(#alertTimers == 1, "Other settings show no sample")
+db.echoAlertHeight = 0
+addon.UpdateEchoAlert(db, true, Message)
+alertTimers[1]()
+assert(sample.shown)
+alertTimers[2]()
+assert(not sample.shown)
+-- The player's own message, on the alert and its sample.
+db.echoAlertText = "Twist now"
+addon.UpdateEchoAlert(db, true, Message)
+assert(#alertTimers == 3 and sample.shown and fontStrings[#fontStrings].text == "Twist now")
+for _, text in ipairs(alertStrings) do assert(text.text == "Twist now") end
+db.echoAlertText = nil
+addon.UpdateEchoAlert(db, true, Message)
+assert(alertStrings[1].text == addon.EchoAlertText, "Empty brings back the default")
+db.echoAlert = false
+addon.UpdateEchoAlert(db, true, Message)
+assert(not alertFrame.shown and not sample.shown)
 db.displayStyle = "icon"
 failGroup = true
 assert(addon.CreateNativeDisplay(root, db, Message) == nil)
