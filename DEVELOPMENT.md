@@ -66,34 +66,17 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
-### 2026-12-20: 0.1.37 release preparation
+### 2026-12-20: Carried forward from 0.1.37
 
-- User accepted the change in game and asked to prepare and publish 0.1.37. The
-  cases not individually reported are in the entry below.
-- Scope since `v0.1.36`: the Seal of Fury placeholder icon (`d35b2f8`).
-- Updated the TOC, README version, `release/changelog-0.1.37.md`, and
-  `release/UPLOAD-GUIDE.md`. Runtime files match `d35b2f8` apart from the TOC
-  version.
-- Lua and Python tests pass locally. Docker was off, so luacheck is left to CI
-  on `main`, which must pass before the tag is pushed.
-
-### 2026-12-20: Seal of Fury placeholder icon
-
-- **Placeholder icon** offers Seal of Fury, the one seal it was missing.
-- Tested in game uncommitted on `81f1ac1` and accepted ("it works in game"); no
-  version change. Not individually reported: each layout that shows the icon,
-  and the choice after `/reload`.
-- Lua and Python tests pass locally; luacheck not run (Docker was off).
-
-### 2026-12-19: Carried forward from 0.1.36
-
-- Published `v0.1.36` by tag (history entry "Pally Seal Cooldowns 0.1.36
+- Published `v0.1.37` by tag (history entry "Pally Seal Cooldowns 0.1.37
   release"). Not yet confirmed on the CurseForge file feed.
 - The CurseForge project description is updated by hand from
-  `release/curseforge-description.md`; not done for 0.1.25 through 0.1.36.
+  `release/curseforge-description.md`; not done for 0.1.25 through 0.1.37.
 - The CurseForge app manages this addon on the dev client and has replaced the
-  junction before. Check `git status` and relink after it updates to 0.1.36,
+  junction before. Check `git status` and relink after it updates to 0.1.37,
   or stop CurseForge managing it there.
+- In game, not individually reported from 0.1.37: the Seal of Fury placeholder
+  in each layout that shows it, and the choice after `/reload`.
 - In game, not individually reported from 0.1.36: the screen alert's return on
   switching back while 3 Echoes are stored, and its color for the new seal.
 - In game, not individually reported from 0.1.35: the screen alert's end on

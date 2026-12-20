@@ -6,6 +6,35 @@ was then. Current process and open work are in `DEVELOPMENT.md`.
 
 ## Development log
 
+### 2026-12-20: Pally Seal Cooldowns 0.1.37 release
+
+- At the user's request, `main` (through `59d0a28`, "Prepare Pally Seal
+  Cooldowns 0.1.37 release") was pushed; its CI run, including luacheck,
+  passed before tag `v0.1.37` was pushed by name. The tag's release workflow
+  passed (check and release jobs), the CurseForge upload printed "Success!",
+  and the GitHub Release has `PallySealCooldowns-v0.1.37-forever.zip` (105
+  files; contents match the archive built from the tag). Not yet confirmed on
+  the CurseForge file feed.
+
+### 2026-12-20: 0.1.37 release preparation
+
+- User accepted the change in game and asked to prepare and publish 0.1.37. The
+  cases not individually reported are in the entry below.
+- Scope since `v0.1.36`: the Seal of Fury placeholder icon (`d35b2f8`).
+- Updated the TOC, README version, `release/changelog-0.1.37.md`, and
+  `release/UPLOAD-GUIDE.md`. Runtime files match `d35b2f8` apart from the TOC
+  version.
+- Lua and Python tests pass locally. Docker was off, so luacheck is left to CI
+  on `main`, which must pass before the tag is pushed.
+
+### 2026-12-20: Seal of Fury placeholder icon
+
+- **Placeholder icon** offers Seal of Fury, the one seal it was missing.
+- Tested in game uncommitted on `81f1ac1` and accepted ("it works in game"); no
+  version change. Not individually reported: each layout that shows the icon,
+  and the choice after `/reload`.
+- Lua and Python tests pass locally; luacheck not run (Docker was off).
+
 ### 2026-12-19: Pally Seal Cooldowns 0.1.36 release
 
 - At the user's request, `main` (through `3c018df`, "Prepare Pally Seal
