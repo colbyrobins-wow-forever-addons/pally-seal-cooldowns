@@ -66,6 +66,17 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-20: 0.1.37 release preparation
+
+- User accepted the change in game and asked to prepare and publish 0.1.37. The
+  cases not individually reported are in the entry below.
+- Scope since `v0.1.36`: the Seal of Fury placeholder icon (`d35b2f8`).
+- Updated the TOC, README version, `release/changelog-0.1.37.md`, and
+  `release/UPLOAD-GUIDE.md`. Runtime files match `d35b2f8` apart from the TOC
+  version.
+- Lua and Python tests pass locally. Docker was off, so luacheck is left to CI
+  on `main`, which must pass before the tag is pushed.
+
 ### 2026-12-20: Seal of Fury placeholder icon
 
 - **Placeholder icon** offers Seal of Fury, the one seal it was missing.
