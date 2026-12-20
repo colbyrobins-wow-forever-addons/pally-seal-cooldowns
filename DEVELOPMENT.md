@@ -66,6 +66,16 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-19: 0.1.35 release preparation
+
+- User accepted the screen alert in game and asked to ship 0.1.35. The cases
+  not individually reported are in the entry below.
+- Scope since `v0.1.34`: the screen alert at 3 Echoes (`12b35e7`).
+- Updated the TOC, README version, `release/changelog-0.1.35.md`, and
+  `release/UPLOAD-GUIDE.md`; `release/curseforge-description.md` was updated
+  with the feature. Runtime files match `12b35e7` apart from the TOC version.
+- `scripts/check.ps1`, including luacheck, passes on the release content.
+
 ### 2026-12-19: Screen alert at 3 Echoes
 
 - **Show screen alert at 3 Echoes** (off by default) shows a large pulsing
