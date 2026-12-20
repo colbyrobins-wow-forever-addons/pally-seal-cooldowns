@@ -66,6 +66,15 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-19: Echo timer rounding
+
+- User report on 0.1.33: the Echo timer seems 1 second off from the game's own
+  timer. Likely cause: it rounded up, while buff icon times round down. It now
+  rounds down, so it reads 0 in its last second. The seal countdown still
+  rounds up.
+- Tested uncommitted on `5bba68b`. `scripts/check.ps1` passes.
+- In game, 2026-12-19: the user confirmed it works.
+
 ### 2026-12-19: Carried forward from 0.1.33
 
 - Published `v0.1.33` by tag (history entry "Pally Seal Cooldowns 0.1.33

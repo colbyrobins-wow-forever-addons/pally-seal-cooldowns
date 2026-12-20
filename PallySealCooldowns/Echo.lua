@@ -326,7 +326,7 @@ local function CreateNativeTimer(stage, root)
                 button:SetAllPoints(root)
                 local text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
                 timer.texts[#timer.texts + 1] = text
-                addon.BindCountdown(button, text, {})
+                addon.BindCountdown(button, text, {}, "down")
             end,
         })
     end
@@ -446,7 +446,8 @@ function addon.ShowLegacyEcho(echo, entry, db)
     local remaining = shown and db.echoTimer
         and (entry.remaining or entry.expires and entry.expires - GetTime()) or 0
     echo.timer:SetShown(remaining > 0)
-    if remaining > 0 then echo.timer:SetText(math.ceil(remaining)) end
+    -- Rounds down, like the time under the game's buff icons.
+    if remaining > 0 then echo.timer:SetText(math.floor(remaining)) end
     for _, part in ipairs(echo.parts) do
         if part.kind == "Burst" then part.frame:SetShown(pulsing)
         elseif part.kind == "Icon" then part.frame:SetShown(shown and echo.icons and entry.stacks >= part.piece)

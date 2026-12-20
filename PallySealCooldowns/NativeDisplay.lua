@@ -235,21 +235,22 @@ end
 
 -- Plain countdown numbers: the native default appends a unit ("12s").
 -- Whole seconds round up like the game's countdown; a minute or more is M:SS.
--- The swing timer bar shows tenths ("12.3"), like the swing timer.
+-- The swing timer bar shows tenths ("12.3"), like the swing timer. The Echo
+-- timer rounds down, like the time under the game's buff icons.
+-- key: "whole", "tenths", or "down".
 local countdownFormatters = {}
-local function CountdownFormatter(tenths)
-    local key = tenths and "tenths" or "whole"
+local function CountdownFormatter(key)
     if countdownFormatters[key] ~= nil then return countdownFormatters[key] or nil end
     countdownFormatters[key] = false
     if not (C_StringUtil and C_StringUtil.CreateNumericRuleFormatter
         and Enum and Enum.NumericRuleFormatRounding) then return nil end
-    local up = Enum.NumericRuleFormatRounding.Up
+    local rounding = Enum.NumericRuleFormatRounding[key == "down" and "Down" or "Up"]
     local ok, formatter = pcall(function()
         local created = C_StringUtil.CreateNumericRuleFormatter()
         created:SetBreakpoints({
-            tenths and {threshold = 0, format = "%.1f"}
-                or {threshold = 0, format = "%d", step = 1, rounding = up},
-            {threshold = 60, format = "%d:%02d", step = 1, rounding = up,
+            key == "tenths" and {threshold = 0, format = "%.1f"}
+                or {threshold = 0, format = "%d", step = 1, rounding = rounding},
+            {threshold = 60, format = "%d:%02d", step = 1, rounding = rounding,
                 components = {{div = 60}, {mod = 60}}},
         })
         return created
@@ -259,8 +260,8 @@ local function CountdownFormatter(tenths)
 end
 
 -- Binds a plain countdown; keeps the native one if a client rejects the formatter.
-function addon.BindCountdown(button, text, options, tenths)
-    options.textFormatter = CountdownFormatter(tenths)
+function addon.BindCountdown(button, text, options, key)
+    options.textFormatter = CountdownFormatter(key)
     if not (options.textFormatter and pcall(button.SetDurationText, button, text, options)) then
         options.textFormatter = nil
         button:SetDurationText(text, options)
@@ -287,7 +288,7 @@ local function BindDurationText(button, view, db)
         statusOptions = {textFormat = {formatString = "REFRESH SEAL", components = {}},
             textColor = {curve = warning, property = remaining}}
     end
-    addon.BindCountdown(button, view.timer, options, db.displayStyle == "swing")
+    addon.BindCountdown(button, view.timer, options, db.displayStyle == "swing" and "tenths" or "whole")
     -- A separate slot supplies status text because a button has one duration binding.
     return statusOptions
 end

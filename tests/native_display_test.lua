@@ -10,7 +10,7 @@ AuraContainerSortMethod = {Default = 0}
 AuraContainerSortDirection = {Normal = 0}
 Enum = {LuaCurveType = {Step = 0}, DurationTextBindingProperty = {RemainingDuration = 0},
     StatusBarTimerDirection = {ElapsedTime = 0, RemainingTime = 1},
-    NumericRuleFormatRounding = {Up = 2}}
+    NumericRuleFormatRounding = {Nearest = 0, Up = 1, Down = 2}}
 local rejectFormatter = false
 local formatter = {SetBreakpoints = function(self, rules) self.rules = rules end}
 -- The first formatter created is the whole-second one; later ones are new objects.
@@ -140,7 +140,7 @@ assert(slots.Seal.boundBar and slots.Seal.textOptions.textColor)
 -- The countdown shows bare numbers: no unit suffix such as "12s".
 assert(slots.Seal.textOptions.textFormatter == formatter, "Countdown binds the plain-number formatter")
 local rules = formatter.rules
-assert(rules[1].threshold == 0 and rules[1].format == "%d" and rules[1].rounding == 2)
+assert(rules[1].threshold == 0 and rules[1].format == "%d" and rules[1].rounding == 1)
 assert(rules[2].threshold == 60 and rules[2].format == "%d:%02d")
 for _, rule in ipairs(rules) do
     assert(not rule.format:find("s", 1, true), "No seconds unit in any countdown format")
@@ -582,7 +582,9 @@ assert(echo.timer == nil and slots.EchoTimer1311703 == nil, "Nothing built while
 db.displayStyle, db.echoEmblem, db.echoTimer = "swing", "crest", true
 assert(display:Apply(db) and echo.timer.frame.shown and echo.timer.container.enabled)
 assert(#echo.timer.texts == #addon.EchoSeals)
-assert(slots.EchoTimer1311703.textOptions.textFormatter == formatter, "Whole seconds, even on the swing bar")
+local echoRules = slots.EchoTimer1311703.textOptions.textFormatter.rules
+assert(echoRules[1].format == "%d" and echoRules[1].rounding == 2,
+    "Whole seconds rounded down like buff icons, even on the swing bar")
 local function TimerPoint() return echo.timer.texts[1].point end
 assert(TimerPoint()[1] == "LEFT" and TimerPoint()[2] == root and TimerPoint()[4] == 213 + 60 + 3
     and TimerPoint()[5] == -15, "Just right of the crest's wings")
