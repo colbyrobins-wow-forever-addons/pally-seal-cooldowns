@@ -66,6 +66,17 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-19: 0.1.33 release preparation
+
+- User reported the Echo timer works in game and asked to ship the next
+  release. 0.1.33 follows the 0.1.x pattern. The cases not individually
+  reported are in the entry below.
+- Scope since `v0.1.32`: the Echo timer (`b15f9b7`).
+- Updated the TOC, README version, `release/changelog-0.1.33.md`,
+  `release/UPLOAD-GUIDE.md`, and `release/curseforge-description.md`. Runtime
+  files match `b15f9b7` apart from the TOC version.
+- `scripts/check.ps1`, including luacheck, passes on the release content.
+
 ### 2026-12-19: Echo timer
 
 - **Show Echo timer** (off by default) shows the seconds left on the stored
