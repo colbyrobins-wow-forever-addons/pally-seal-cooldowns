@@ -66,44 +66,18 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
-### 2026-12-19: 0.1.35 release preparation
+### 2026-12-19: Carried forward from 0.1.35
 
-- User accepted the screen alert in game and asked to ship 0.1.35. The cases
-  not individually reported are in the entry below.
-- Scope since `v0.1.34`: the screen alert at 3 Echoes (`12b35e7`).
-- Updated the TOC, README version, `release/changelog-0.1.35.md`, and
-  `release/UPLOAD-GUIDE.md`; `release/curseforge-description.md` was updated
-  with the feature. Runtime files match `12b35e7` apart from the TOC version.
-- `scripts/check.ps1`, including luacheck, passes on the release content.
-
-### 2026-12-19: Screen alert at 3 Echoes
-
-- **Show screen alert at 3 Echoes** (off by default) shows a large pulsing
-  "<SWITCH SEALS!>" while 3 Echoes are stored, on any layout, with message, size,
-  and height settings. Blizzard's stack count gates it, as for the emblem's third piece.
-- Tested uncommitted on `39af192`. `scripts/check.ps1` passes.
-- At 22:34 the client's junction was replaced by a real folder holding an
-  unmodified 0.1.32, most likely by the CurseForge app. The 91 tracked
-  `Emblems` and `Sounds` files were deleted from the working tree through it
-  and restored from `HEAD`. Relinked on request with the client running: the
-  folder moved to `<workspace>/addon-deployment-backups/
-  PallySealCooldowns-before-junction-39af192-cd222531-6790-478e-8235-02cb6cd89847`;
-  all 105 files match by SHA-256, and files read through the junction
-  match the source.
-- In game, 2026-12-19: the user confirmed it works and accepted it. Not
-  individually reported: its end on unleash and on expiry, turning it on in
-  combat, a custom message, **Reset alert to default**, and the Blizzard
-  Cooldown Manager layout.
-
-### 2026-12-19: Carried forward from 0.1.34
-
-- Published `v0.1.34` by tag (history entry "Pally Seal Cooldowns 0.1.34
+- Published `v0.1.35` by tag (history entry "Pally Seal Cooldowns 0.1.35
   release"). Not yet confirmed on the CurseForge file feed.
 - The CurseForge project description is updated by hand from
-  `release/curseforge-description.md`; not done for 0.1.25 through 0.1.34.
+  `release/curseforge-description.md`; not done for 0.1.25 through 0.1.35.
 - The CurseForge app manages this addon on the dev client and has replaced the
-  junction before. Check `git status` and relink after it updates to 0.1.34,
+  junction before. Check `git status` and relink after it updates to 0.1.35,
   or stop CurseForge managing it there.
+- In game, not individually reported from 0.1.35: the screen alert's end on
+  unleash and on expiry, turning it on in combat, a custom message, **Reset
+  alert to default**, and the Blizzard Cooldown Manager layout.
 - In game, not individually reported from 0.1.33: the Echo timer's restart on
   each landed hit, its end when Echoes expire or are unleashed, the icon
   layouts, **Above bar**, the winged crest on a narrow bar, and the setting
