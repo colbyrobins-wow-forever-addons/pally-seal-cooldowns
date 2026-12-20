@@ -66,6 +66,16 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-19: 0.1.36 release preparation
+
+- User accepted the fix in game and asked to prepare and publish 0.1.36. The
+  cases not individually reported are in the entry below.
+- Scope since `v0.1.35`: the screen alert ends on a seal change (`9f54aa1`).
+- Updated the TOC, README version, `release/changelog-0.1.36.md`,
+  `release/UPLOAD-GUIDE.md`, and `release/curseforge-description.md`. Runtime
+  files match `9f54aa1` apart from the TOC version.
+- `scripts/check.ps1`, including luacheck, passes on the release content.
+
 ### 2026-12-19: Screen alert ends on a seal change
 
 - User report on 0.1.35: the screen alert sometimes stayed after switching
