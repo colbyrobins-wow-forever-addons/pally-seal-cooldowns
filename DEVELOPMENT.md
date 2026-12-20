@@ -66,6 +66,15 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-19: 0.1.34 release preparation
+
+- User confirmed the Echo timer fix in game and asked to ship 0.1.34.
+- Scope since `v0.1.33`: Echo timer rounding (`636c3ac`).
+- Updated the TOC, README version, `release/changelog-0.1.34.md`, and
+  `release/UPLOAD-GUIDE.md`. Runtime files match `636c3ac` apart from the TOC
+  version.
+- `scripts/check.ps1`, including luacheck, passes on the release content.
+
 ### 2026-12-19: Echo timer rounding
 
 - User report on 0.1.33: the Echo timer seems 1 second off from the game's own
