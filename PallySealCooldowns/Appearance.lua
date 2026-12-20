@@ -252,6 +252,7 @@ function addon.NormalizeDisplayOptions(db)
     db.echoBorder = db.echoBorder == true
     db.echoSealBox = db.echoSealBox == true
     db.echoPulse = db.echoPulse ~= false
+    db.echoTimer = db.echoTimer == true
     addon.NormalizeSwingFonts(db)
     local width = addon.IsFiniteNumber(db.swingWidth) and db.swingWidth or addon.SwingDefaultWidth
     db.swingWidth = math.floor(math.max(213, math.min(852, width)) + 0.5)

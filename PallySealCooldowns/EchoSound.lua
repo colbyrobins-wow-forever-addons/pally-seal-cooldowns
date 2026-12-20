@@ -11,7 +11,6 @@ local _, addon = ...
 -- is the unleash. An unrelated aura change at the same moment can still count
 -- a miss. The sounds
 -- are off by default and assume the talent, which nothing readable confirms.
-addon.EchoDuration = 15
 local db
 local registered = false
 local echoSeal, echoCount, echoExpires = nil, 0, 0

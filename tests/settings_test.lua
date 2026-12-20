@@ -186,7 +186,7 @@ for _, widget in ipairs(widgets) do
 end
 assert(counts.EditBox == counts.Slider + 2 * addon.MaxCustomSounds,
     "Every slider has a value box, plus each custom slot's name and path")
-assert(counts.CheckButton == 23 and counts.Slider == 10, "No controls are lost")
+assert(counts.CheckButton == 24 and counts.Slider == 10, "No controls are lost")
 assert(counts.ScrollFrame == 1, "All settings share one scrolling page")
 
 -- General page.
@@ -880,7 +880,8 @@ assert(db.displayStyle == "essential" and essentialBar.value == false,
 Choose("bar")
 assert(Shown("Slider", "Bar width: ") and not Shown("CheckButton", "Show duration bar under icon"))
 assert(not Shown("CheckButton", "Show Echo border") and not Shown("CheckButton", "Show main-hand swing line"))
-assert(Shown("Button", "Echo emblem: ") and not Shown("CheckButton", "Pulse at 3"))
+assert(Shown("Button", "Echo emblem: ") and not Shown("CheckButton", "Pulse at 3")
+    and not Shown("CheckButton", "Show Echo timer"))
 db.echoEmblem = "crest"
 panel:Synchronize()
 assert(Shown("Button", "Emblem position: "), "The small icon bar chooses where its emblem goes")
@@ -891,7 +892,8 @@ assert(Shown("Button", "Emblem position: ") and Shown("CheckButton", "Show main-
     "The swing timer bar chooses where its emblem goes too")
 db.displayStyle = "bar"
 panel:Synchronize()
-assert(Shown("CheckButton", "Pulse at 3"), "The pulse option appears with an emblem")
+assert(Shown("CheckButton", "Pulse at 3") and Shown("CheckButton", "Show Echo timer"),
+    "The pulse and timer options appear with an emblem")
 db.echoEmblem = "none"
 panel:Synchronize()
 assert(Top(Find("Slider", "Bar width: ")) == Top(Find("Slider", "Display size: ")) - 60,
@@ -1089,7 +1091,7 @@ local alertsOnlyNote = TextShown("draws nothing")
 assert(alertsOnlyNote and not TextShown("A 52 px icon"),
     "The layout explains that Blizzard's Cooldown Manager shows the seal")
 assert(alertsOnlyNote.point[3] == -45, "The note sits directly under the layout choice")
-for _, hidden in ipairs({{"CheckButton", "Show active seal"}, {"CheckButton", "Show main-hand swing line"}, {"Button", "Echo emblem: "}, {"CheckButton", "Show Echo border"}, {"CheckButton", "Pulse at 3"}, {"CheckButton", "Lock tracker position"}, {"CheckButton", "Hide outside combat"},
+for _, hidden in ipairs({{"CheckButton", "Show active seal"}, {"CheckButton", "Show main-hand swing line"}, {"Button", "Echo emblem: "}, {"CheckButton", "Show Echo border"}, {"CheckButton", "Pulse at 3"}, {"CheckButton", "Show Echo timer"}, {"CheckButton", "Lock tracker position"}, {"CheckButton", "Hide outside combat"},
     {"CheckButton", "Show countdown only"}, {"CheckButton", "Show seal name"}, {"CheckButton", "Show status text"},
     {"Slider", "Display size: "}, {"Button", "Reset position and size"},
     {"CheckButton", "Show duration bar under icon"}, {"Button", "Bar texture: "}, {"CheckButton", "Bar counts down"},

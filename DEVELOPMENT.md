@@ -66,6 +66,18 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-19: Echo timer
+
+- **Show Echo timer** (off by default) shows the seconds left on the stored
+  Echoes just right of the emblem, or above the Echo border on the icon
+  layouts. It uses Blizzard's own duration text, so it should stay
+  right in combat.
+- Tested uncommitted on base commit `02f05f0`. `scripts/check.ps1` passes.
+- In game: the user reported that it works, without details (layout and client
+  build not stated). Not individually confirmed: its restart on each landed
+  hit, its end when Echoes expire or are unleashed, the icon layouts, **Above
+  bar**, the winged crest on a narrow bar, and the setting after `/reload`.
+
 ### 2026-12-18: Carried forward from 0.1.32
 
 - Published `v0.1.32` by tag (history entry "Pally Seal Cooldowns 0.1.32

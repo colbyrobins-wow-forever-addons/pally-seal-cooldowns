@@ -12,6 +12,7 @@ addon.EchoSeals = {
     {id = 1328206, color = {0.35, 0.65, 1}, icon = 135960},  -- Wisdom
 }
 addon.EchoMaxStacks = 3
+addon.EchoDuration = 15
 local folder = "Interface\\AddOns\\PallySealCooldowns\\Emblems\\"
 -- The art is 128 x 64 at scale 1, for a 30 px bar.
 local artWidth, artHeight = 128, 64
@@ -217,6 +218,21 @@ local function CreatePulser(parent)
     return pulser, group
 end
 
+-- The Echo's remaining seconds: just right of the emblem and sized with it, or
+-- just above an icon's border. The crest's wings reach further than other art.
+local function StyleTimer(text, root, db, box)
+    local border = box.art == "Border" or box.art == "BorderIn"
+    text:ClearAllPoints()
+    if border then text:SetPoint("BOTTOM", root, "TOPLEFT", box.x, box.y + borderOuter * box.scale + 2)
+    else
+        local reach = box.art == "Crest" and 60 or 44
+        text:SetPoint("LEFT", root, "TOPLEFT", box.x + reach * box.scale + 3, box.y)
+    end
+    -- ApplyFont treats the current font as the default, so reset it first.
+    text:SetFontObject("GameFontHighlightOutline")
+    addon.ApplyFont(text, db, border and 0 or math.max(8, math.floor(12 * box.scale + 0.5)))
+end
+
 -- Blizzard shows each Echo's slots, with its stack count, so they stay right in
 -- combat; Lua never reads them. Each seal's own slots carry its color.
 -- Each emblem has its own set, built once at scale 1 inside a frame of ours.
@@ -289,6 +305,55 @@ local function CreateNativeSet(stage, art)
     return set
 end
 
+-- One slot per Echo with Blizzard's own countdown, so it is right in combat.
+-- In a frame of ours, apart from the emblem sets, so the text is not scaled.
+local function CreateNativeTimer(stage, root)
+    local timer = {frame = CreateFrame("Frame", nil, stage), texts = {}}
+    timer.frame:Hide()
+    timer.frame:SetAllPoints(root)
+    timer.frame:SetFrameLevel(stage:GetFrameLevel() + 26)
+    local container = CreateFrame("AuraContainer", nil, timer.frame, "CustomAuraContainerTemplate")
+    timer.container = container
+    container:SetEnabled(false)
+    container:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None)
+    container:SetPoint("TOPLEFT", root, "TOPLEFT")
+    container:SetUnit("player")
+    for _, seal in ipairs(addon.EchoSeals) do
+        container:AddAuraSlot("EchoTimer" .. seal.id, "HELPFUL", {
+            candidateFilters = {includeSpellIDs = {[seal.id] = true}},
+            initializeFrame = function(button)
+                button:EnableMouse(false)
+                button:SetAllPoints(root)
+                local text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
+                timer.texts[#timer.texts + 1] = text
+                addon.BindCountdown(button, text, {})
+            end,
+        })
+    end
+    return timer
+end
+
+-- Built the first time it is turned on; a failure only drops the timer.
+local function ApplyNativeTimer(echo, db, box)
+    local shown = box ~= nil and db.echoTimer == true
+    if shown and not echo.timer and not echo.timerFailed then
+        local ok, timer = pcall(CreateNativeTimer, echo.stage, echo.root)
+        if ok then echo.timer = timer
+        else
+            echo.timerFailed = true
+            echo.message("Echo timer unavailable; the seal tracker is unaffected.")
+        end
+    end
+    local timer = echo.timer
+    if not timer then return end
+    timer.container:SetEnabled(false)
+    if shown then
+        for _, text in ipairs(timer.texts) do StyleTimer(text, echo.root, db, box) end
+    end
+    timer.frame:SetShown(shown)
+    timer.container:SetEnabled(shown)
+end
+
 function addon.CreateNativeEcho(stage, root, message)
     return {stage = stage, root = root, message = message, sets = {}}
 end
@@ -316,6 +381,7 @@ function addon.ApplyNativeEcho(echo, db)
         set.container:SetEnabled(shown)
         set.burst:SetEnabled(pulsing)
     end
+    ApplyNativeTimer(echo, db, box)
 end
 
 -- The fallback tracker and the settings sample: the same art, filled by Lua.
@@ -337,6 +403,11 @@ function addon.CreateLegacyEcho(frame, overlay)
         Add(echo.stage, "Icon", piece)
     end
     Add(pulser, "Burst")
+    local timerFrame = CreateFrame("Frame", nil, overlay)
+    timerFrame:SetAllPoints(frame)
+    timerFrame:SetFrameLevel(overlay:GetFrameLevel() + baseLevel + depths.Lit + 1)
+    echo.timer = timerFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
+    echo.timer:Hide()
     return echo
 end
 
@@ -362,15 +433,20 @@ function addon.LayoutLegacyEcho(echo, db)
     if not box then return end
     PlaceStage(echo.stage, echo.frame, box)
     for _, part in ipairs(echo.parts) do DrawArt(part, box.art) end
+    StyleTimer(echo.timer, echo.frame, db, box)
 end
 
--- entry: {id, stacks} or nil.
+-- entry: {id, stacks, and expires or remaining when known} or nil.
 function addon.ShowLegacyEcho(echo, entry, db)
     local shown = entry ~= nil and addon.EchoLayout(db) ~= nil
     local pulsing = shown and db.echoPulse and entry.stacks >= addon.EchoMaxStacks
     if pulsing and not echo.pulsing then echo.pulse:Play()
     elseif echo.pulsing and not pulsing then echo.pulse:Stop() end
     echo.pulsing = pulsing
+    local remaining = shown and db.echoTimer
+        and (entry.remaining or entry.expires and entry.expires - GetTime()) or 0
+    echo.timer:SetShown(remaining > 0)
+    if remaining > 0 then echo.timer:SetText(math.ceil(remaining)) end
     for _, part in ipairs(echo.parts) do
         if part.kind == "Burst" then part.frame:SetShown(pulsing)
         elseif part.kind == "Icon" then part.frame:SetShown(shown and echo.icons and entry.stacks >= part.piece)
@@ -405,11 +481,12 @@ function addon.FindEcho(query)
     end
 end
 
--- The settings sample: 0 to 3 stacks, then the next seal's color.
+-- The settings sample: 0 to 3 stacks, then the next seal's color. Each stack
+-- restarts the timer, as a landed hit does.
 function addon.SampleEcho(elapsed)
     local step = math.floor(elapsed / 2)
     local stacks = step % (addon.EchoMaxStacks + 1)
     if stacks == 0 then return nil end
     local seal = math.floor(step / (addon.EchoMaxStacks + 1)) % #addon.EchoSeals + 1
-    return {id = addon.EchoSeals[seal].id, stacks = stacks}
+    return {id = addon.EchoSeals[seal].id, stacks = stacks, remaining = addon.EchoDuration - elapsed % 2}
 end

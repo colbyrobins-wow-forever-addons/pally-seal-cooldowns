@@ -182,6 +182,24 @@ addon.ShowLegacySealBox(echo, 135957)
 assert(not echo.base.sealRing.shown and not echo.sealBox.frame.shown, "Other emblems have no box")
 db.echoSealBox = false
 
+-- The Echo timer: off by default, gone with the Echo.
+GetTime = function() return 100 end
+assert(db.echoTimer == false)
+addon.ShowLegacyEcho(echo, {id = 1311703, stacks = 1, expires = 112.4}, db)
+assert(not echo.timer.shown, "Off by default")
+db.echoTimer = true
+addon.ShowLegacyEcho(echo, {id = 1311703, stacks = 1, expires = 112.4}, db)
+assert(echo.timer.shown and echo.timer.text == 13, "Whole seconds round up")
+addon.ShowLegacyEcho(echo, {id = 1311703, stacks = 1}, db)
+assert(not echo.timer.shown, "No timer without a readable end time")
+addon.ShowLegacyEcho(echo, {id = 1311703, stacks = 1, expires = 100}, db)
+assert(not echo.timer.shown, "No timer at zero")
+addon.ShowLegacyEcho(echo, addon.SampleEcho(2.5), db)
+assert(echo.timer.shown and echo.timer.text == 15, "The sample shows it too")
+addon.ShowLegacyEcho(echo, nil, db)
+assert(not echo.timer.shown)
+db.echoTimer = false
+
 local aura = {applications = 2}
 assert(addon.FindEcho(function(_, name) return name == "Echo 1311703" and aura or nil end).stacks == 2)
 aura.applications = secret

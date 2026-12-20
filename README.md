@@ -171,7 +171,9 @@ up to three, in the stored seal's color. The seal icon emblems show the echoed
 seal's icon in each lit slot. With them, **Show active seal beside the
 Echoes** (off by default) adds a box on the left holding your current seal's
 icon, square beside the circles and round beside the squares. **Pulse at
-3 Echoes** adds a pulsing halo when it is complete. The emblem is off by
+3 Echoes** adds a pulsing halo when it is complete. **Show Echo timer** (off by
+default) counts down the seconds left on your Echoes just to the right of
+the emblem, or just above the Echo border, in and out of combat. The emblem is off by
 default, and its unlit pieces show whenever the bar does. On the Small icon
 and Swing timer bar layouts, **Emblem position** puts it in the **Middle of
 bar** or **Above bar**. In the middle of the Small icon bar it replaces the

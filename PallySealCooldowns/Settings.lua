@@ -1118,6 +1118,8 @@ function addon.CreateSettings(db, apply, frameName)
         function() return addon.EchoReplacesName(db) end)
     When(Checkbox("Pulse at 3 Echoes", "echoPulse", true, false),
         function() return addon.EchoLayout(db) ~= nil end)
+    When(Checkbox("Show Echo timer", "echoTimer", true, false),
+        function() return addon.EchoLayout(db) ~= nil end)
     When(Checkbox("Hide outside combat", "hideOutOfCombat", true, false), OwnDisplay)
 
     -- Each alert keeps its timing, look, and sound together.

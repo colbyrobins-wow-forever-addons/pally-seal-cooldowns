@@ -258,8 +258,17 @@ local function CountdownFormatter(tenths)
     return countdownFormatters[key] or nil
 end
 
+-- Binds a plain countdown; keeps the native one if a client rejects the formatter.
+function addon.BindCountdown(button, text, options, tenths)
+    options.textFormatter = CountdownFormatter(tenths)
+    if not (options.textFormatter and pcall(button.SetDurationText, button, text, options)) then
+        options.textFormatter = nil
+        button:SetDurationText(text, options)
+    end
+end
+
 local function BindDurationText(button, view, db)
-    local options = {textFormatter = CountdownFormatter(db.displayStyle == "swing")}
+    local options = {}
     local statusOptions
     if C_CurveUtil and CreateColor and Enum and Enum.LuaCurveType
         and Enum.DurationTextBindingProperty then
@@ -278,11 +287,7 @@ local function BindDurationText(button, view, db)
         statusOptions = {textFormat = {formatString = "REFRESH SEAL", components = {}},
             textColor = {curve = warning, property = remaining}}
     end
-    if not (options.textFormatter and pcall(button.SetDurationText, button, view.timer, options)) then
-        -- Keep the native countdown even if a client rejects the formatter.
-        options.textFormatter = nil
-        button:SetDurationText(view.timer, options)
-    end
+    addon.BindCountdown(button, view.timer, options, db.displayStyle == "swing")
     -- A separate slot supplies status text because a button has one duration binding.
     return statusOptions
 end

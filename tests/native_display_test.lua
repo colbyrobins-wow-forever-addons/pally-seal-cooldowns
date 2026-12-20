@@ -577,6 +577,28 @@ for _, style in ipairs({"icon", "essential", "blizzard"}) do
     assert(display:Apply(db) and Active() == nil, "Bar layouts only")
     assert(not display.present.echoBase.shown)
 end
+-- The Echo timer: built when first turned on, with Blizzard's countdown per Echo.
+assert(echo.timer == nil and slots.EchoTimer1311703 == nil, "Nothing built while off")
+db.displayStyle, db.echoEmblem, db.echoTimer = "swing", "crest", true
+assert(display:Apply(db) and echo.timer.frame.shown and echo.timer.container.enabled)
+assert(#echo.timer.texts == #addon.EchoSeals)
+assert(slots.EchoTimer1311703.textOptions.textFormatter == formatter, "Whole seconds, even on the swing bar")
+local function TimerPoint() return echo.timer.texts[1].point end
+assert(TimerPoint()[1] == "LEFT" and TimerPoint()[2] == root and TimerPoint()[4] == 213 + 60 + 3
+    and TimerPoint()[5] == -15, "Just right of the crest's wings")
+assert(echo.timer.texts[1].font[2] == 12, "Sized with the emblem")
+db.echoEmblem = "circles"
+assert(display:Apply(db) and TimerPoint()[4] == 213 + 44 + 3, "Closer beside the narrower emblems")
+local builtTexts = echo.timer.texts
+db.displayStyle, db.echoBorder = "essential", true
+assert(display:Apply(db) and echo.timer.texts == builtTexts
+    and TimerPoint()[1] == "BOTTOM" and echo.timer.texts[1].font[2] == 12 and math.abs(TimerPoint()[5] - 2) < 1e-6,
+    "Just above the icon's border")
+db.echoTimer = false
+assert(display:Apply(db) and not echo.timer.frame.shown and not echo.timer.container.enabled)
+db.echoTimer, db.echoBorder = true, false
+assert(display:Apply(db) and not echo.timer.frame.shown, "No timer without an emblem or border")
+db.echoTimer = false
 db.echoEmblem = "none"
 db.displayStyle = "icon"
 failGroup = true
