@@ -66,6 +66,43 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-24: Screen alert font
+
+- Reported: the alert's font does not match the settings. Found and fixed one
+  cause: changing Font, Outline, or Text shadow with settings open did not
+  refresh the alert's sample, so it kept the old font.
+- The user then confirmed the alert in combat is the wrong one. Suspected, not
+  proven: its text is built at login and kept, so a font from before could
+  survive the reset to the game default (the sample is built later). The alert
+  now sets the default font outright before applying the settings.
+- `/psc status` now lists the chosen font, its file, and the fonts the tracker
+  and alert really have.
+- Local: all Lua suites pass through Lupa (luacheck skipped).
+- In game, 2026-12-24: the user reported the alert font seems to work now. The
+  suspected cause was not confirmed separately. No version change.
+
+### 2026-12-24: Saved styles
+
+- A Saved styles section leads the Style tab (and that part of Blizzard's
+  options page): save the whole setup under a name, then Load, Update, or
+  delete it, with Undo for the last action until settings are reopened. Up to
+  20, account-wide, in `savedStyles`.
+- A style holds every plain setting, so new settings are included on their own.
+  Left out: position lock, minimap button, window place, learned durations,
+  debug log, and the custom sound files. Removing a custom sound renumbers the
+  alerts in saved styles too.
+- The Style tab now stays enabled on the Blizzard Cooldown Manager layout,
+  showing only Saved styles.
+- The SharedMedia note moved from the end of the Style tab to the custom sound
+  help on Sound files, reworded to be about sounds.
+- `Styles.lua` is a new file in the TOC: restart the client, not `/reload`.
+- Local: all Lua suites and the Python tests pass (Lua through Lupa; Docker
+  Desktop was not running, so luacheck was skipped).
+- Tested uncommitted on base `b70d557`. In game, 2026-12-24: the user confirmed
+  save, load, update, delete, and undo, and accepted it. Not individually
+  reported: a style kept after `/reload`, and loading during combat.
+- No version change.
+
 ### 2026-12-24: Tabbed, multi-column settings window (experiment)
 
 - The movable window (`/psc`, minimap button) has tabs: General, Alerts,

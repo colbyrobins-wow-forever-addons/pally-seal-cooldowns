@@ -355,6 +355,39 @@ function addon.NormalizeCustomSoundPaths(db)
     addon.UpdateCustomSoundChoice(db)
 end
 
+-- Makes every tracker setting valid, giving missing ones their defaults: when
+-- the saved settings load, and when a saved style replaces them.
+function addon.NormalizeSettings(db)
+    addon.NormalizeAppearance(db)
+    addon.NormalizeCooldownManager(db)
+    addon.NormalizeDisplayOptions(db)
+    for key, value in pairs({x = 0, y = -160, scale = 1, threshold = 5}) do
+        if type(db[key]) ~= "number" or db[key] ~= db[key] then db[key] = value end
+    end
+    db.scale = math.max(0.5, math.min(2, db.scale))
+    db.threshold = math.max(1, math.min(30, db.threshold))
+    db.sound = db.sound ~= false
+    db.counterMode = db.counterMode == "refresh" and "refresh" or "always"
+    db.hideOutOfCombat = db.hideOutOfCombat == true
+    db.showSealName = db.showSealName ~= false
+    db.showStatusText = db.showStatusText ~= false
+    db.barCountdown = db.barCountdown == true
+    if type(db.barWidth) ~= "number" or db.barWidth ~= db.barWidth then db.barWidth = 188 end
+    db.barWidth = math.max(120, math.min(360, db.barWidth))
+    db.refreshCombatOnly = db.refreshCombatOnly ~= false
+    db.missingCombatOnly = db.missingCombatOnly ~= false
+    if db.missingSound == nil then db.missingSound = db.sound end
+    db.missingSound = db.missingSound == true
+    db.echoMaxSound = db.echoMaxSound == true
+    db.echoUnleashSound = db.echoUnleashSound == true
+    for alert, key in pairs(addon.SoundChoiceKeys) do
+        if not addon.IsValidSoundChoice(db[key]) then db[key] = addon.SoundDefaults[alert] end
+    end
+    addon.NormalizeCustomSoundPaths(db)
+    if db.soundChannel ~= "Master" and db.soundChannel ~= "SFX"
+        and db.soundChannel ~= "Dialog" then db.soundChannel = "Master" end
+end
+
 -- Shows one more custom slot. Returns false when all are shown.
 function addon.AddCustomSound(db)
     local count = SlotCount(db)
@@ -365,17 +398,24 @@ function addon.AddCustomSound(db)
 end
 
 -- Removes a custom slot. Later ones move up to fill it, along with the
--- alerts that play them; alerts that played it go back to their defaults.
+-- alerts that play them, in saved styles too; alerts that played it go back
+-- to their defaults.
 -- The only slot is emptied instead. Returns false for a slot not shown.
 function addon.RemoveCustomSound(db, slot)
     local count = SlotCount(db)
     if slot < 1 or slot > count then return false end
-    for alert, choiceKey in pairs(addon.SoundChoiceKeys) do
-        local used = addon.CustomSoundSlot(db[choiceKey])
-        if used == slot then
-            db[choiceKey] = addon.SoundDefaults[alert]
-        elseif used and used > slot then
-            db[choiceKey] = addon.CustomSoundKey(used - 1)
+    local users = {db}
+    for _, style in ipairs(addon.SavedStyles(db)) do users[#users + 1] = style.settings end
+    -- An undo would bring back the old slot numbers.
+    addon.ForgetStyleUndo()
+    for _, settings in ipairs(users) do
+        for alert, choiceKey in pairs(addon.SoundChoiceKeys) do
+            local used = addon.CustomSoundSlot(settings[choiceKey])
+            if used == slot then
+                settings[choiceKey] = addon.SoundDefaults[alert]
+            elseif used and used > slot then
+                settings[choiceKey] = addon.CustomSoundKey(used - 1)
+            end
         end
     end
     for index = slot, count do
@@ -713,6 +753,12 @@ function addon.CreateSettings(db, apply, frameName)
         rows[#rows + 1] = row
         return row
     end
+    -- Leaving the box being typed in saves it, so typing never goes to a
+    -- hidden box or over settings that have just been replaced.
+    local function LeaveBox()
+        local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+        if focus and focus.ClearFocus then focus:ClearFocus() end
+    end
     -- Sections made after this belong to a new tab of the movable window.
     local function Tab(name)
         local index = #tabs + 1
@@ -721,9 +767,7 @@ function addon.CreateSettings(db, apply, frameName)
         button:SetPoint("LEFT", tabBar, "LEFT", (index - 1) * 96, 0)
         button:SetText(name)
         button:SetScript("OnClick", function()
-            -- Leaving the box saves it, so typing never goes to a hidden box.
-            local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
-            if focus and focus.ClearFocus then focus:ClearFocus() end
+            LeaveBox()
             shownTab = index
             repack = true
             panel:Relayout()
@@ -1402,7 +1446,8 @@ function addon.CreateSettings(db, apply, frameName)
     -- The player's own sounds, each settable before any alert uses it.
     Hint("Your own sounds: copy a .wav, .ogg, or .mp3 into\n"
         .. "_forever_\\Interface\\MySounds, restart the game, then type\n"
-        .. "its file name below. Every sound menu then lists it.")
+        .. "its file name below. Every sound menu then lists it.\n"
+        .. "Sounds from SharedMedia addons are listed there too.")
     local fileTitle = content:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     fileTitle:SetText("File")
     local nameTitle = content:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -1436,8 +1481,118 @@ function addon.CreateSettings(db, apply, frameName)
     end)
     When(addSound, function() return SoundCount() < addon.MaxCustomSounds end)
 
-    -- Presets come first as the quick choice; the controls below fine-tune.
+    -- Whole setups by name. They apply to every layout, so this section stays
+    -- when Blizzard's Cooldown Manager leaves nothing else to style.
     Tab("Style")
+    Section("Saved styles")
+    Hint("A style saves the whole setup: layout, position, alerts,\n"
+        .. "sounds, and look. Loading one replaces the current\nsettings.")
+    -- The result of the last action, with Undo beside it while it can be undone.
+    local styleStatus
+    local function StyleDone(text, failed)
+        styleStatus.SetText((failed and "|cffff6060" or "|cff80ff80") .. text .. "|r")
+        styleStatus.used = true
+        panel:Synchronize()
+        addon.RefreshSettings(panel)
+    end
+    local styleName = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
+    styleName:SetSize(196, 20)
+    styleName:SetAutoFocus(false)
+    styleName:SetMaxLetters(24)
+    local styleNameHint = styleName:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    styleNameHint:SetPoint("LEFT", 2, 0)
+    styleNameHint:SetText("Name for a new style")
+    local function ShowStyleHint() styleNameHint:SetShown((styleName:GetText() or "") == "") end
+    local function SaveStyle(name)
+        LeaveBox()
+        local saved, detail = addon.SaveStyle(db, name)
+        if not saved then
+            StyleDone(detail, true)
+            return false
+        end
+        StyleDone((detail and "Updated " or "Saved ") .. saved .. ".")
+        return true
+    end
+    local function SaveNewStyle()
+        if SaveStyle(styleName:GetText()) then
+            styleName:SetText("")
+            ShowStyleHint()
+        end
+    end
+    styleName:SetScript("OnTextChanged", ShowStyleHint)
+    styleName:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+        SaveNewStyle()
+    end)
+    styleName:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    local saveStyle = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    saveStyle:SetSize(120, 22)
+    saveStyle:SetPoint("LEFT", styleName, "RIGHT", 8, 0)
+    saveStyle:SetText("Save current")
+    saveStyle:SetScript("OnClick", SaveNewStyle)
+    Row({styleName, saveStyle}, 32, function(at, x)
+        styleName:ClearAllPoints()
+        styleName:SetPoint("TOPLEFT", x + 32, at)
+    end)
+    -- One line per style: its name, Load, Update, and delete.
+    local styleRows = {}
+    panel.styleRows, panel.styleName, panel.saveStyle = styleRows, styleName, saveStyle
+    local function StyleRow(index)
+        local label = content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        label:SetWidth(158)
+        label:SetJustifyH("LEFT")
+        if label.SetWordWrap then label:SetWordWrap(false) end
+        local function StyleButton(text, width, anchor, tip, detail, onClick)
+            local button = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+            button:SetSize(width, 22)
+            button:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
+            button:SetText(text)
+            button:SetScript("OnClick", onClick)
+            Tooltip(button, tip, detail)
+            return button
+        end
+        local load = StyleButton("Load", 50, label, "Load this style",
+            "Replaces the current settings with this style's.", function()
+                LeaveBox()
+                local name = addon.LoadStyle(db, index)
+                if not name then return end
+                apply()
+                StyleDone("Loaded " .. name .. ".")
+            end)
+        local update = StyleButton("Update", 64, load, "Update this style",
+            "Saves the current settings over this style.", function()
+                local style = addon.SavedStyles(db)[index]
+                if style then SaveStyle(style.name) end
+            end)
+        local remove = StyleButton("X", 22, update, "Delete this style",
+            "The current settings stay as they are.", function()
+                local name = addon.DeleteStyle(db, index)
+                if name then StyleDone("Deleted " .. name .. ".") end
+            end)
+        styleRows[index] = {label = label, load = load, update = update, remove = remove}
+        controls[#controls + 1] = function()
+            local style = addon.SavedStyles(db)[index]
+            label:SetText(style and style.name or "")
+        end
+        When(Row({label, load, update, remove}, 28, function(at, x)
+            label:ClearAllPoints()
+            label:SetPoint("LEFT", content, "TOPLEFT", x + 26, at - 11)
+        end), function() return index <= #addon.SavedStyles(db) end)
+    end
+    for index = 1, addon.MaxStyles do StyleRow(index) end
+    styleStatus = Hint("")
+    When(styleStatus, function() return styleStatus.used == true end)
+    panel.styleStatus = styleStatus
+    local undoStyle = ActionButton("Undo", 80, function()
+        LeaveBox()
+        addon.UndoStyle()
+        apply()
+        StyleDone("Undone.")
+    end)
+    When(undoStyle, function() return styleStatus.used == true and addon.CanUndoStyle() end)
+    panel.undoStyle = undoStyle.frames[1]
+
+    -- Presets are the quick choice of look; the controls below fine-tune.
     When(Section("Style"), OwnDisplay)
     local function HasPresets() return #addon.PresetChoicesFor(db) > 0 end
     local presetHint = When(Hint(""), HasPresets)
@@ -1508,7 +1663,6 @@ function addon.CreateSettings(db, apply, frameName)
     for _, seal in ipairs(addon.SealGroups) do
         When(Selector(seal.label .. ": ", seal.colorKey, addon.SealBarColors), SealColors)
     end
-    When(Hint("Installed SharedMedia choices appear automatically."), OwnDisplay)
 
     -- Shows the rows that apply to the chosen layout and closes the gaps.
     -- Hint texts that depend on the settings, which set their rows' heights.
@@ -1568,8 +1722,8 @@ function addon.CreateSettings(db, apply, frameName)
             block.height = block.height + row.measured
             tabHeights[block.tab] = (tabHeights[block.tab] or 0) + row.measured
         end
-        -- Tabs with nothing that applies (Style under Blizzard's Cooldown
-        -- Manager) are disabled; the first tab replaces a shown one that empties.
+        -- Tabs with nothing that applies are disabled; the first tab replaces
+        -- a shown one that empties.
         local tabbed = Tabbed()
         if (tabHeights[shownTab] or 0) == 0 then shownTab = 1 end
         for index, tab in ipairs(tabs) do
@@ -1643,6 +1797,8 @@ function addon.CreateSettings(db, apply, frameName)
     panel.refresh = panel.OnRefresh
     panel:SetScript("OnShow", function(self)
         ClearStatus()
+        styleStatus.used = false
+        addon.ForgetStyleUndo()
         repack, resize = true, true
         if self.embedded then
             self:SetFrameStrata(self:GetParent():GetFrameStrata())

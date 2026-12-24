@@ -286,6 +286,15 @@ size, and position reset. **Reset position and size** also restores the current
 layout's bar width, or the Essential icon's size, snap position, and gap. `/psc`
 also opens it.
 
+**Saved styles**, at the top of the **Style** tab, keep whole setups under names
+you choose (up to 20): layout, position, size, alerts, sounds, and look. Type a
+name and click **Save current**; each saved style then has **Load**, **Update**
+(save the current settings over it), and **X** (delete), with **Undo** for the
+last of these until the window is reopened. Loading replaces the current
+settings, except the position lock, the minimap button, and your list of custom
+sound files, which every style shares. Styles are available to all your
+characters.
+
 Use the **Style** section for font, outline, shadow, border, and bar
 texture controls. Countdown and seal-name font sizes are independent; 0 keeps
 the layout's original size, and custom sizes start at 8 pixels. Choices such as

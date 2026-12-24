@@ -779,6 +779,12 @@ SlashCmdList.PALLYSEALCOOLDOWNS = function(input)
         Message("Essential Cooldowns bar " .. (addon.CooldownViewer() and "found" or "not found")
             .. (db.displayStyle == "essential" and ("; snap " .. (snapped and "active" or "inactive")
                 .. "; icon size " .. addon.IconLayoutSize(db)) or "") .. ".")
+        -- The chosen font beside what the game draws, to show a font it refused.
+        local timerFile, _, timerOutline = timer:GetFont()
+        local alertFonts, sampleFont = addon.DescribeEchoAlertFonts()
+        Message(string.format("Font setting %s: file %s; tracker draws %s %s; screen alert draws %s; its sample draws %s.",
+            tostring(db.font), tostring(addon.MediaPath("font", db.font) or "game default"), tostring(timerFile),
+            tostring(timerOutline), alertFonts, sampleFont))
         if db.displayStyle == "swing" then
             -- Compares the swing bar with Blizzard's to show what differs.
             for _, line in ipairs(addon.DescribeBlizzardSwing()) do Message(line) end
@@ -813,37 +819,11 @@ frame:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
         if class ~= "PALADIN" then frame:UnregisterAllEvents(); return end
         PallySealCooldownsDB = type(PallySealCooldownsDB) == "table" and PallySealCooldownsDB or {}
         db = PallySealCooldownsDB
-        addon.NormalizeAppearance(db)
-        addon.NormalizeCooldownManager(db)
-        addon.NormalizeDisplayOptions(db)
+        addon.NormalizeSettings(db)
+        addon.NormalizeStyles(db)
         appliedStyle = db.displayStyle
-        for key, value in pairs({x = 0, y = -160, scale = 1, threshold = 5}) do
-            if type(db[key]) ~= "number" or db[key] ~= db[key] then db[key] = value end
-        end
-        db.scale = math.max(0.5, math.min(2, db.scale))
-        db.threshold = math.max(1, math.min(30, db.threshold))
         db.sealDurations = type(db.sealDurations) == "table" and db.sealDurations or {}
         db.locked = db.locked ~= false
-        db.sound = db.sound ~= false
-        db.counterMode = db.counterMode == "refresh" and "refresh" or "always"
-        db.hideOutOfCombat = db.hideOutOfCombat == true
-        db.showSealName = db.showSealName ~= false
-        db.showStatusText = db.showStatusText ~= false
-        db.barCountdown = db.barCountdown == true
-        if type(db.barWidth) ~= "number" or db.barWidth ~= db.barWidth then db.barWidth = 188 end
-        db.barWidth = math.max(120, math.min(360, db.barWidth))
-        db.refreshCombatOnly = db.refreshCombatOnly ~= false
-        db.missingCombatOnly = db.missingCombatOnly ~= false
-        if db.missingSound == nil then db.missingSound = db.sound end
-        db.missingSound = db.missingSound == true
-        db.echoMaxSound = db.echoMaxSound == true
-        db.echoUnleashSound = db.echoUnleashSound == true
-        for alert, key in pairs(addon.SoundChoiceKeys) do
-            if not addon.IsValidSoundChoice(db[key]) then db[key] = addon.SoundDefaults[alert] end
-        end
-        addon.NormalizeCustomSoundPaths(db)
-        if db.soundChannel ~= "Master" and db.soundChannel ~= "SFX"
-            and db.soundChannel ~= "Dialog" then db.soundChannel = "Master" end
         if type(db.minimapAngle) ~= "number" or db.minimapAngle ~= db.minimapAngle
             or db.minimapAngle == math.huge or db.minimapAngle == -math.huge then
             db.minimapAngle = 225

@@ -112,6 +112,7 @@ assert(loadfile("PallySealCooldowns/SwingLine.lua"))("PallySealCooldowns", addon
 assert(loadfile("PallySealCooldowns/EchoSound.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/Minimap.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/Settings.lua"))("PallySealCooldowns", addon)
+assert(loadfile("PallySealCooldowns/Styles.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/NativeDisplay.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/PallySealCooldowns.lua"))("PallySealCooldowns", addon)
 scripts.OnEvent(widget, "ADDON_LOADED", "PallySealCooldowns")

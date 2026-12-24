@@ -444,9 +444,17 @@ local function CreateAlertText(parent, anchor, color)
     return text
 end
 
+local alertFontObject = "GameFontHighlightHugeOutline"
 local function StyleAlertText(text, db)
     -- ApplyFont treats the current font as the default, so reset it first.
-    text:SetFontObject("GameFontHighlightHugeOutline")
+    -- The font is also set outright: this text lives all session, and giving
+    -- it the font object it already has may leave an earlier font in place.
+    text:SetFontObject(alertFontObject)
+    local object = _G[alertFontObject]
+    if object and object.GetFont then
+        local path, size, flags = object:GetFont()
+        if path and size then text:SetFont(path, size, flags or "") end
+    end
     addon.ApplyFont(text, db, db.echoAlertSize)
     text:SetText(db.echoAlertText or addon.EchoAlertText)
 end
@@ -521,12 +529,29 @@ local function ShowAlertSample(db)
     end)
 end
 
+-- The fonts the alert's texts and its settings sample really have, for /psc status.
+function addon.DescribeEchoAlertFonts()
+    local function Font(text)
+        if not text then return "not built" end
+        local path, size, flags = text:GetFont()
+        return tostring(path) .. " " .. tostring(size) .. " " .. tostring(flags)
+    end
+    local fonts, seen = {}, {}
+    for _, text in ipairs(alert.texts) do
+        local font = Font(text)
+        if not seen[font] then fonts[#fonts + 1], seen[font] = font, true end
+    end
+    return #fonts > 0 and table.concat(fonts, " / ") or "not built", Font(alert.sampleText)
+end
+
 -- settingsOpen: show a sample when the alert's settings change.
 function addon.UpdateEchoAlert(db, settingsOpen, message)
     alert.db = db
     local shown = db.echoAlert == true
     local key = tostring(shown) .. ":" .. db.echoAlertSize .. ":" .. db.echoAlertHeight
         .. ":" .. (db.echoAlertText or "")
+        -- The Text settings style the alert too.
+        .. ":" .. tostring(db.font) .. ":" .. tostring(db.outline) .. ":" .. tostring(db.fontShadow)
     if settingsOpen and alert.key and alert.key ~= key then
         if shown then ShowAlertSample(db)
         elseif alert.sample then alert.sample:Hide() end

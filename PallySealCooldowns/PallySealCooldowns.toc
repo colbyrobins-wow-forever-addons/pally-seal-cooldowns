@@ -16,6 +16,7 @@ Echo.lua
 SwingLine.lua
 EchoSound.lua
 Settings.lua
+Styles.lua
 NativeDisplay.lua
 Minimap.lua
 PallySealCooldowns.lua

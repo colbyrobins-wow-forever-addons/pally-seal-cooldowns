@@ -681,6 +681,27 @@ for _, text in ipairs(alertStrings) do assert(text.text == "Twist now") end
 db.echoAlertText = nil
 addon.UpdateEchoAlert(db, true, Message)
 assert(alertStrings[1].text == addon.EchoAlertText, "Empty brings back the default")
+-- The Text settings style the alert, so changing them refreshes its sample too.
+local fontBefore, timersBefore = db.font, #alertTimers
+db.font = "skurri"
+addon.UpdateEchoAlert(db, true, Message)
+assert(#alertTimers == timersBefore + 1 and sample.shown, "A new font shows the sample")
+assert(fontStrings[#fontStrings].font[1] == "Fonts\\SKURRI.TTF" and alertStrings[1].font[1] == "Fonts\\SKURRI.TTF",
+    "The sample and the alert both use the chosen font")
+-- Going back to the default clears the old font even where giving a text the
+-- font object it already has changes nothing.
+GameFontHighlightHugeOutline = {GetFont = function() return "Fonts\\FRIZQT__.TTF", 20, "OUTLINE" end}
+for _, text in ipairs(alertStrings) do rawset(text, "SetFontObject", function() end) end
+db.font = "default"
+addon.UpdateEchoAlert(db, true, Message)
+for _, text in ipairs(alertStrings) do
+    assert(text.font[1] == "Fonts\\FRIZQT__.TTF" and text.font[2] == db.echoAlertSize and text.font[3] == "OUTLINE",
+        "The alert drops its earlier font")
+end
+local alertFonts, sampleFont = addon.DescribeEchoAlertFonts()
+assert(alertFonts == sampleFont and alertFonts:find("FRIZQT", 1, true), "Status reports the fonts really used")
+GameFontHighlightHugeOutline = nil
+db.font = fontBefore
 db.echoAlert = false
 addon.UpdateEchoAlert(db, true, Message)
 assert(not alertFrame.shown and not sample.shown)

@@ -58,6 +58,7 @@ assert(loadfile("PallySealCooldowns/CooldownManager.lua"))("PallySealCooldowns",
 assert(loadfile("PallySealCooldowns/Echo.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/SwingLine.lua"))("PallySealCooldowns", addon)
 assert(loadfile("PallySealCooldowns/Settings.lua"))("PallySealCooldowns", addon)
+assert(loadfile("PallySealCooldowns/Styles.lua"))("PallySealCooldowns", addon)
 local db = {locked = true, sound = true, counterMode = "always", threshold = 5, scale = 1}
 db.barWidth, db.showSealName, db.showStatusText = 188, true, true
 db.soundChoice, db.soundChannel = "raid", "Master"
@@ -185,8 +186,8 @@ local counts = {}
 for _, widget in ipairs(widgets) do
     counts[widget.kind] = (counts[widget.kind] or 0) + 1
 end
-assert(counts.EditBox == counts.Slider + 2 * addon.MaxCustomSounds + 1,
-    "Every slider has a value box, plus each custom slot's name and path, and the alert message")
+assert(counts.EditBox == counts.Slider + 2 * addon.MaxCustomSounds + 2,
+    "Every slider has a value box, plus each custom slot's name and path, the alert message, and a style's name")
 assert(counts.CheckButton == 25 and counts.Slider == 12, "No controls are lost")
 assert(counts.ScrollFrame == 1, "All settings share one scrolling page")
 
@@ -1485,7 +1486,7 @@ local tabSections = {
     {"Position & size", "What to show", "Missing-seal look"},
     {"Refresh warning", "No seal active", "Unsealed Wrath", "Echo sounds"},
     {"Sounds"},
-    {"Style", "Text", "Border & bar"},
+    {"Saved styles", "Style", "Text", "Border & bar"},
 }
 local function Headings(view)
     local found = {}
@@ -1584,13 +1585,13 @@ GetCurrentKeyBoardFocus = function() return typing end
 ShowTab(wide, 3)
 assert(cleared, "Switching tabs takes focus from the box being typed in")
 GetCurrentKeyBoardFocus = nil
--- Blizzard's Cooldown Manager layout leaves nothing to style, so that tab is off.
+-- Blizzard's Cooldown Manager layout leaves only the saved styles on that tab.
 ShowTab(wide, 4)
 cdb.displayStyle = "blizzard"
 wide:Synchronize()
-assert(wide.tabs[4].button.enabled == false and wide.tabs[1].button.enabled == true,
-    "An empty tab is disabled")
-assert(layoutChoice.shown, "An emptied tab gives way to the first tab")
+local styleHeadings = Headings(wide)
+assert(wide.tabs[4].button.enabled == true and styleHeadings["Saved styles"] and not styleHeadings["Style"]
+    and not styleHeadings["Text"], "Saved styles stay when there is nothing else to style")
 cdb.displayStyle = "bar"
 -- Blizzard's options page keeps every section on one page, in one column.
 local embeddedWide = addon.CreateSettings(cdb, function() end)
@@ -1604,7 +1605,7 @@ narrow:Synchronize()
 assert(narrow:GetColumns() == 1 and narrow.width >= 58 + #narrow.tabs * 96, "The tabs fit a one-column window")
 local embeddedHeadings, embeddedCount = Headings(embeddedWide), 0
 for _ in pairs(embeddedHeadings) do embeddedCount = embeddedCount + 1 end
-assert(embeddedCount == 11, "The embedded page shows every section")
+assert(embeddedCount == 12, "The embedded page shows every section")
 -- The grip in the corner resizes the movable window, and the size is kept.
 UIParent.width = 1920
 cdb.displayStyle, cdb.settingsWindow = "bar", nil
@@ -1698,4 +1699,37 @@ assert(not embeddedWide.resizeGrip.shown, "The embedded page has no resize grip"
 cdb.settingsWindow = nil
 UIParent.width = nil
 rawset(UIParent, "GetHeight", nil)
+
+-- Saved styles: the section saves, loads, updates, deletes, and undoes.
+local sdb = {}
+addon.NormalizeSettings(sdb)
+local styleApplies = 0
+local styled = addon.CreateSettings(sdb, function() styleApplies = styleApplies + 1 end)
+styled.scripts.OnShow(styled)
+local function Press(button) button.scripts.OnClick(button) end
+local first, second = styled.styleRows[1], styled.styleRows[2]
+assert(not first.load.shown and not styled.undoStyle.shown, "No styles yet")
+Press(styled.saveStyle)
+assert(#sdb.savedStyles == 0 and styled.styleStatus.region.value:find("Type a name", 1, true), "A style needs a name")
+sdb.displayStyle, sdb.threshold = "swing", 9
+styled.styleName:SetText("Raid")
+Press(styled.saveStyle)
+assert(first.load.shown and first.label.value == "Raid" and not second.load.shown and styled.styleName.value == "",
+    "A saved style gets a row")
+assert(styleApplies == 1, "Saving changes no settings")
+sdb.displayStyle, sdb.threshold = "icon", 3
+styled:Synchronize()
+Press(first.load)
+assert(sdb.displayStyle == "swing" and sdb.threshold == 9 and styleApplies == 2, "Load applies the style")
+assert(FindIn(styled, "Slider", "Warning time: ").value == 9, "Load refreshes the controls")
+assert(styled.undoStyle.shown)
+Press(styled.undoStyle)
+assert(sdb.displayStyle == "icon" and sdb.threshold == 3 and not styled.undoStyle.shown, "Undo brings the setup back")
+Press(first.update)
+assert(sdb.savedStyles[1].settings.threshold == 3 and #sdb.savedStyles == 1, "Update saves over the style")
+Press(first.remove)
+assert(#sdb.savedStyles == 0 and not first.load.shown and sdb.threshold == 3, "Delete keeps the current settings")
+Press(styled.undoStyle)
+assert(first.load.shown and first.label.value == "Raid", "Undo brings a deleted style back")
+styled.scripts.OnHide(styled)
 io.write("Settings interaction tests passed.\n")
