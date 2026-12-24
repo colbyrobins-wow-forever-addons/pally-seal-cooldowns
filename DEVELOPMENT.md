@@ -66,6 +66,17 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-23: 0.1.38 release preparation
+
+- User accepted the change in game and asked to prepare and publish 0.1.38.
+- Scope since `v0.1.37`: the Echo emblem hidden without Unsealed Wrath
+  (`647ff8f`).
+- Updated the TOC, README version, `release/changelog-0.1.38.md`,
+  `release/UPLOAD-GUIDE.md`, and `release/curseforge-description.md`. Runtime
+  files match `647ff8f` apart from the TOC version.
+- Lua and Python tests pass locally. Docker was off, so luacheck is left to CI
+  on `main`, which must pass before the tag is pushed.
+
 ### 2026-12-23: Hide the Echo emblem without Unsealed Wrath
 
 - A player reported the three empty Echo circles on the swing timer bar in
