@@ -6,6 +6,60 @@ was then. Current process and open work are in `DEVELOPMENT.md`.
 
 ## Development log
 
+### 2026-12-23: Pally Seal Cooldowns 0.1.38 release
+
+- At the user's request, `main` (through `8b6d095`, "Prepare Pally Seal
+  Cooldowns 0.1.38 release") was pushed; its CI run, including luacheck,
+  passed before tag `v0.1.38` was pushed by name. The tag's release workflow
+  passed (check and release jobs), the CurseForge upload printed "Success!",
+  and the GitHub Release has `PallySealCooldowns-v0.1.38-forever.zip` (105
+  files, matching the tagged addon folder). Not yet confirmed on the
+  CurseForge file feed.
+
+### 2026-12-23: 0.1.38 release preparation
+
+- User accepted the change in game and asked to prepare and publish 0.1.38.
+- Scope since `v0.1.37`: the Echo emblem hidden without Unsealed Wrath
+  (`647ff8f`).
+- Updated the TOC, README version, `release/changelog-0.1.38.md`,
+  `release/UPLOAD-GUIDE.md`, and `release/curseforge-description.md`. Runtime
+  files match `647ff8f` apart from the TOC version.
+- Lua and Python tests pass locally. Docker was off, so luacheck is left to CI
+  on `main`, which must pass before the tag is pushed.
+
+### 2026-12-23: Hide the Echo emblem without Unsealed Wrath
+
+- A player reported the three empty Echo circles on the swing timer bar in
+  tank spec. The emblem, the seal box beside it, the icon layouts' Echo border,
+  and the Echo sounds now stay hidden when `IsPlayerSpell(1310735)` reads
+  false; the short bar shows the seal name in the emblem's place. An unreadable
+  answer or a missing API keeps the old behavior. Rechecked on
+  `PLAYER_ENTERING_WORLD` and `SPELLS_CHANGED`. Settings keep the emblem's
+  options and add a "not learned" hint.
+- Local: all 13 Lua suites and both Python suites pass under Lupa and Python on
+  a scratch copy of HEAD plus these changes, with the assets restored
+  (luacheck not run: Docker was down). The new Echo tests fail against the old
+  code. `git diff --check` is clean.
+- In game, reported by the user: `IsPlayerSpell(1310735)` prints `true` on a
+  Ret paladin with the talent. With a temporary helper addon (outside the
+  repository, deleted after) that made only 1310735 read false, the user
+  reported "everything works": the emblem hidden, the settings hint, the other
+  layouts, and the emblem's return after switching the fake off and
+  reloading. Accepted.
+- In game, not tested: a real spec or talent change (too costly to repeat);
+  that relies on `SPELLS_CHANGED` rechecking without `/reload`.
+- Committed after acceptance. No version change.
+- The CurseForge app had replaced the junction with a real 0.1.37 folder
+  (11:48 that day) and deleted `PallySealCooldowns/Emblems/` and
+  `PallySealCooldowns/Sounds/` from the repository. Restored both with
+  `git restore`. Moved the real folder to
+  `<workspace>/addon-deployment-backups/PallySealCooldowns-before-junction-5f1ed1f-0f91f164-985e-456b-bde7-948bf1e914f5`
+  (105 files, SHA-256 match), and relinked the junction to the repository's
+  `PallySealCooldowns` folder (105 files read through it match). The installed
+  copy differed from the source only in line endings, apart from this
+  change's files. Relinked while the client was running; restart it before
+  testing.
+
 ### 2026-12-20: Pally Seal Cooldowns 0.1.37 release
 
 - At the user's request, `main` (through `59d0a28`, "Prepare Pally Seal
