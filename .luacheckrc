@@ -33,6 +33,7 @@ read_globals = {
     "Enum",
     "GameTooltip",
     "GetBuildInfo",
+    "GetCurrentKeyBoardFocus",
     "GetCursorPosition",
     "GetTime",
     "HideUIPanel",

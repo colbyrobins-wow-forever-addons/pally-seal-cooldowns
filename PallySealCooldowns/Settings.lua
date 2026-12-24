@@ -405,8 +405,49 @@ addon.LayoutDescriptions = {
     swing = "A bar that matches Forever's main-hand swing timer.",
     blizzard = "Blizzard's Cooldown Manager displays your seal, so this\n"
         .. "addon draws nothing. Add seals to the Cooldown Manager in\n"
-        .. "Blizzard's settings. Only the alert settings below apply.",
+        .. "Blizzard's settings. Only the alert settings apply.",
 }
+
+-- The movable window shows one tab of sections at a time, side by side in
+-- columns this wide, up to the maximum, so it stays small enough to leave
+-- the tracker in view.
+addon.SettingsColumnWidth = 400
+addon.MaxSettingsColumns = 2
+-- Where the movable window first opens, from the screen's right edge, and the
+-- room it leaves right of the screen's center: half the default bar layout,
+-- the widest at its default size (188 px bar plus its 32 px icon).
+local windowInset, trackerRoom = 20, 110
+
+-- Splits blocks of the given heights, in order, into at most columns runs
+-- with the tallest run as short as possible. Returns each block's column.
+function addon.PackColumns(heights, columns)
+    local count = #heights
+    columns = math.max(1, math.min(columns, count))
+    local sums = {[0] = 0}
+    for index = 1, count do sums[index] = sums[index - 1] + heights[index] end
+    -- tallest[c][i]: the shortest tallest column holding blocks 1..i in c
+    -- columns; cut[c][i]: the last block before column c.
+    local tallest, cut = {{}}, {{}}
+    for index = 0, count do tallest[1][index], cut[1][index] = sums[index], 0 end
+    for column = 2, columns do
+        tallest[column], cut[column] = {}, {}
+        for index = 0, count do
+            local best, at = tallest[column - 1][index], index
+            for before = 0, index - 1 do
+                local height = math.max(tallest[column - 1][before], sums[index] - sums[before])
+                if height < best then best, at = height, before end
+            end
+            tallest[column][index], cut[column][index] = best, at
+        end
+    end
+    local placed, last = {}, count
+    for column = columns, 1, -1 do
+        local before = cut[column][last]
+        for index = before + 1, last do placed[index] = column end
+        last = before
+    end
+    return placed
+end
 
 -- While any settings view is shown, the tracker shows a sample seal.
 local shownViews = {}
@@ -451,14 +492,23 @@ function addon.CreateSettings(db, apply, frameName)
     panel:SetScript("OnDragStart", function(self)
         if not self.embedded then self:StartMoving() end
     end)
+    -- Saved here, not in the client's layout cache, so the window reopens
+    -- where it was dragged, at the size it was given, even after /reload.
+    local function SaveWindow(self, width, height)
+        self:SetUserPlaced(false)
+        local point, _, relativePoint, x, y = self:GetPoint()
+        if not point then return end
+        local saved = type(db.settingsWindow) == "table" and db.settingsWindow or {}
+        -- Whole pixels, since the client reports sizes like 823.9999.
+        width = width and math.floor(width + 0.5)
+        height = height and math.floor(height + 0.5)
+        db.settingsWindow = {point = point, relativePoint = relativePoint, x = x, y = y,
+            width = width or saved.width, height = height or saved.height}
+    end
     panel:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         if self.embedded then return end
-        -- Saved here, not in the client's layout cache, so the window reopens
-        -- where it was dragged even after /reload.
-        self:SetUserPlaced(false)
-        local point, _, relativePoint, x, y = self:GetPoint()
-        if point then db.settingsWindow = {point = point, relativePoint = relativePoint, x = x, y = y} end
+        SaveWindow(self)
     end)
     -- Portrait frame: seal icon portrait, title bar, its own close button, and
     -- a dark inset below the portrait holding the settings.
@@ -500,8 +550,24 @@ function addon.CreateSettings(db, apply, frameName)
         CloseGameOptions()
         addon.OpenSettingsWindow(db, apply)
     end)
+    -- Tab buttons sit along the top of the movable window, above the settings.
+    local tabBar = CreateFrame("Frame", nil, panel)
+    tabBar:SetSize(400, 24)
+    local function Tabbed() return frameName ~= nil and not panel.embedded end
+    -- The movable window's resize grip, in the bottom right corner.
+    local grip = CreateFrame("Button", nil, panel)
+    grip:SetSize(16, 16)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    panel.resizeGrip = grip
     function panel:SetEmbedded(embedded)
         self.embedded = embedded
+        tabBar:SetShown(Tabbed())
+        tabBar:ClearAllPoints()
+        grip:SetShown(Tabbed())
+        grip:ClearAllPoints()
+        self:SetResizable(Tabbed())
         self:SetMovable(not embedded)
         self:SetFrameStrata(embedded and "MEDIUM" or "DIALOG")
         detach:SetShown(embedded)
@@ -511,8 +577,12 @@ function addon.CreateSettings(db, apply, frameName)
             close:Hide()
             header:Hide()
             title:Hide()
+            -- Right of the portrait, on the inset's top edge.
+            tabBar:SetPoint("BOTTOMLEFT", self.inset, "TOPLEFT", 58, 2)
+            grip:SetPoint("BOTTOMRIGHT", -7, 5)
             self.scroll:SetPoint("TOPLEFT", self.inset, "TOPLEFT", 8, -8)
-            self.scroll:SetPoint("BOTTOMRIGHT", self.inset, "BOTTOMRIGHT", -26, 6)
+            -- The scroll bar ends above the grip.
+            self.scroll:SetPoint("BOTTOMRIGHT", self.inset, "BOTTOMRIGHT", -26, 22)
             return
         end
         close:SetShown(not embedded)
@@ -526,8 +596,10 @@ function addon.CreateSettings(db, apply, frameName)
         else
             title:SetFontObject("GameFontNormal")
             title:SetPoint("TOP", header, "TOP", 0, -14)
-            self.scroll:SetPoint("TOPLEFT", 16, -34)
-            self.scroll:SetPoint("BOTTOMRIGHT", -38, 18)
+            tabBar:SetPoint("TOPLEFT", 16, -34)
+            grip:SetPoint("BOTTOMRIGHT", -12, 12)
+            self.scroll:SetPoint("TOPLEFT", 16, Tabbed() and -64 or -34)
+            self.scroll:SetPoint("BOTTOMRIGHT", -38, Tabbed() and 30 or 18)
         end
         self:SetBackdrop(not embedded and {
             bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
@@ -552,8 +624,79 @@ function addon.CreateSettings(db, apply, frameName)
     end
     local syncing = false
     local controls = {}
+    -- Whether the next relayout rebalances the columns, and for how many.
+    local repack, packedColumns = true, nil
+    -- Whether the next relayout sizes the window: only when it opens.
+    local resize, sizedColumns = true, nil
+    -- How many columns this view shows: always one in Blizzard's options.
+    local columns = 1
+    -- The tabs, the one shown, and the one sections are being added to.
+    local tabs, shownTab, definingTab = {}, 1, nil
 
-    -- Every setting is on one scrolling page, starting with the layout choice.
+    -- Space around the movable window's scrolling area: title bar, inset,
+    -- scroll bar, and resize grip.
+    local sides, ends = framed and 44 or 54, 94
+    -- True while the player drags the resize grip.
+    local sizing = false
+    -- The size the player gave the window with the grip, if any.
+    local function ChosenSize()
+        local saved = db.settingsWindow
+        if type(saved) == "table" and addon.IsFiniteNumber(saved.width) and addon.IsFiniteNumber(saved.height) then
+            return saved.width, saved.height
+        end
+    end
+    -- How wide a window is that fits this many columns.
+    local function WidthFor(count)
+        return count * addon.SettingsColumnWidth - 20 + sides
+    end
+    -- How many columns fit a window this wide. One up to 20 px too narrow
+    -- keeps the column, so resizing only the height survives the mouse
+    -- drifting sideways; FitContent then widens it so nothing is cut off.
+    local function ColumnsFor(width)
+        return math.max(1, math.floor((width + 20 - sides + 20) / addon.SettingsColumnWidth))
+    end
+    -- The movable window takes as many columns as fit beside the tracker's
+    -- default place, or across the width the player chose, up to what the
+    -- screen holds; one when the screen's size is unknown.
+    local function WindowColumns(screenOnly)
+        local width = UIParent.GetWidth and UIParent:GetWidth()
+        if type(width) ~= "number" then return 1 end
+        local fit = math.max(1, math.min(addon.MaxSettingsColumns,
+            math.floor((width - 80) / addon.SettingsColumnWidth)))
+        if screenOnly then return fit end
+        local chosen = ChosenSize()
+        if chosen then return math.min(fit, ColumnsFor(chosen)) end
+        while fit > 1 and width / 2 - windowInset - WidthFor(fit) < trackerRoom do fit = fit - 1 end
+        return fit
+    end
+    -- The movable window fits the tallest tab, up to the screen's height,
+    -- unless the player sized it with the grip.
+    function panel:GetColumns() return columns end
+    function panel:FitContent(height)
+        if self.embedded or not frameName or sizing then return end
+        local screenWidth = UIParent.GetWidth and UIParent:GetWidth()
+        local screen = UIParent.GetHeight and UIParent:GetHeight()
+        if type(screen) ~= "number" or type(screenWidth) ~= "number" then return end
+        -- Never narrower than the tab buttons, nor larger than the screen.
+        local minWidth, maxHeight = 58 + #tabs * 96 + 20, screen - 40
+        if self.SetResizeBounds then
+            self:SetResizeBounds(minWidth, 300, screenWidth, maxHeight)
+        elseif self.SetMinResize then
+            self:SetMinResize(minWidth, 300)
+            self:SetMaxResize(screenWidth, maxHeight)
+        end
+        local width = math.max(WidthFor(columns), minWidth)
+        height = math.min(height + ends, maxHeight)
+        local chosenWidth, chosenHeight = ChosenSize()
+        if chosenWidth then
+            width = math.max(minWidth, WidthFor(columns), math.min(chosenWidth, screenWidth))
+            height = math.min(chosenHeight, maxHeight)
+        end
+        self:SetSize(width, math.max(300, height))
+    end
+
+    -- Every setting is on one page in Blizzard's options, starting with the
+    -- layout choice. The movable window shows one tab's sections in columns.
     local scroll = CreateFrame("ScrollFrame", nil, panel.inset or panel, "UIPanelScrollFrameTemplate")
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(380, 1)
@@ -566,10 +709,30 @@ function addon.CreateSettings(db, apply, frameName)
     -- only settings that apply. Place receives the row's top edge.
     local rows = {}
     local function Row(frames, height, place)
-        local row = {frames = frames, height = height, place = place}
+        local row = {frames = frames, height = height, place = place, tab = definingTab}
         rows[#rows + 1] = row
         return row
     end
+    -- Sections made after this belong to a new tab of the movable window.
+    local function Tab(name)
+        local index = #tabs + 1
+        local button = CreateFrame("Button", nil, tabBar, "UIPanelButtonTemplate")
+        button:SetSize(92, 22)
+        button:SetPoint("LEFT", tabBar, "LEFT", (index - 1) * 96, 0)
+        button:SetText(name)
+        button:SetScript("OnClick", function()
+            -- Leaving the box saves it, so typing never goes to a hidden box.
+            local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+            if focus and focus.ClearFocus then focus:ClearFocus() end
+            shownTab = index
+            repack = true
+            panel:Relayout()
+            panel.scroll:SetVerticalScroll(0)
+        end)
+        tabs[index] = {name = name, button = button}
+        definingTab = index
+    end
+    panel.tabs = tabs
     local function When(row, test)
         row.when = test
         return row
@@ -591,9 +754,9 @@ function addon.CreateSettings(db, apply, frameName)
             apply()
         end)
         controls[#controls + 1] = function() button:SetChecked(db[Key()] == checkedValue) end
-        return Row({button}, 35, function(at)
+        return Row({button}, 35, function(at, x)
             button:ClearAllPoints()
-            button:SetPoint("TOPLEFT", 18, at)
+            button:SetPoint("TOPLEFT", x + 18, at)
         end)
     end
 
@@ -685,9 +848,9 @@ function addon.CreateSettings(db, apply, frameName)
             input:SetText(Text(db[key]))
         end
         -- The label sits above the slider, so the slider starts 25 px lower.
-        return Row(frames, 60, function(at)
+        return Row(frames, 60, function(at, x)
             slider:ClearAllPoints()
-            slider:SetPoint("TOPLEFT", 50, at - 25)
+            slider:SetPoint("TOPLEFT", x + 50, at - 25)
         end)
     end
 
@@ -771,11 +934,11 @@ function addon.CreateSettings(db, apply, frameName)
             local row = Tested(nextArrow)
             table.insert(row, 1, dropdown)
             table.insert(row, 1, arrows[1])
-            return Row(row, 35, function(at)
+            return Row(row, 35, function(at, x)
                 dropdown:ClearAllPoints()
-                dropdown:SetPoint("TOPLEFT", 172, at)
+                dropdown:SetPoint("TOPLEFT", x + 172, at)
                 text:ClearAllPoints()
-                text:SetPoint("LEFT", content, "TOPLEFT", 26, at - 13)
+                text:SetPoint("LEFT", content, "TOPLEFT", x + 26, at - 13)
             end)
         end
         local button = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
@@ -793,9 +956,9 @@ function addon.CreateSettings(db, apply, frameName)
             Update()
         end)
         controls[#controls + 1] = Update
-        return Row(Tested(button), 35, function(at)
+        return Row(Tested(button), 35, function(at, x)
             button:ClearAllPoints()
-            button:SetPoint("TOPLEFT", 26, at)
+            button:SetPoint("TOPLEFT", x + 26, at)
         end)
     end
 
@@ -804,9 +967,9 @@ function addon.CreateSettings(db, apply, frameName)
         button:SetSize(width, 26)
         button:SetText(label)
         button:SetScript("OnClick", onClick)
-        return Row({button}, 40, function(at)
+        return Row({button}, 40, function(at, x)
             button:ClearAllPoints()
-            button:SetPoint("TOPLEFT", 26, at)
+            button:SetPoint("TOPLEFT", x + 26, at)
         end)
     end
 
@@ -816,9 +979,9 @@ function addon.CreateSettings(db, apply, frameName)
         hint:SetWidth(330)
         hint:SetJustifyH("LEFT")
         local lines = 1
-        local row = Row({hint}, function() return lines * 14 + 10 end, function(at)
+        local row = Row({hint}, function() return lines * 14 + 10 end, function(at, x)
             hint:ClearAllPoints()
-            hint:SetPoint("TOPLEFT", 26, at)
+            hint:SetPoint("TOPLEFT", x + 26, at)
         end)
         function row.SetText(value)
             hint:SetText(value)
@@ -995,9 +1158,9 @@ function addon.CreateSettings(db, apply, frameName)
             Status("Removed " .. label .. ".")
         end)
         row.file, row.name, row.test, row.remove = file, name, test, remove
-        return When(Row({file, name, test, remove}, 28, function(at)
+        return When(Row({file, name, test, remove}, 28, function(at, x)
             file:ClearAllPoints()
-            file:SetPoint("TOPLEFT", content, "TOPLEFT", 32, at)
+            file:SetPoint("TOPLEFT", content, "TOPLEFT", x + 32, at)
             name:ClearAllPoints()
             name:SetPoint("LEFT", file, "RIGHT", 12, 0)
             test:ClearAllPoints()
@@ -1022,11 +1185,11 @@ function addon.CreateSettings(db, apply, frameName)
         local slot = addon.CustomSoundSlot(db[addon.SoundChoiceKeys[alert]]) or 1
         local path = addon.CustomSoundPath(db, slot)
         if not path then
-            return "No file for " .. addon.CustomSoundLabel(slot) .. " yet;\nset one under Sounds below."
+            return "No file for " .. addon.CustomSoundLabel(slot) .. " yet;\nset one under Sounds."
         end
         local file = path:match("[^\\]+$")
         local name = addon.CleanSoundName(db[addon.CustomSoundNameKeyFor(slot)])
-        return "Plays " .. (name and name .. " (" .. file .. ")" or file) .. "; change it under\nSounds below."
+        return "Plays " .. (name and name .. " (" .. file .. ")" or file) .. "; change it under\nSounds."
     end
     -- An alert's Test, and choosing its sound: a custom file says in chat
     -- whether it played. After a refused path with none saved, the refusal
@@ -1049,19 +1212,22 @@ function addon.CreateSettings(db, apply, frameName)
         local line = content:CreateTexture(nil, "ARTWORK")
         line:SetColorTexture(1, 1, 1, 0.15)
         line:SetSize(340, 1)
-        local row = Row({heading, line}, 48, function(at)
+        local row = Row({heading, line}, 48, function(at, x)
             heading:ClearAllPoints()
-            heading:SetPoint("TOPLEFT", 18, at - 14)
+            heading:SetPoint("TOPLEFT", x + 18, at - 14)
             line:ClearAllPoints()
-            line:SetPoint("TOPLEFT", 18, at - 36)
+            line:SetPoint("TOPLEFT", x + 18, at - 36)
         end)
         row.region = heading
+        -- Each section moves between columns as a whole.
+        row.section = true
         return row
     end
 
     -- Sections follow setup order: pick a layout, place it, choose what it
     -- shows, set up each alert, then style it. Blizzard's Cooldown Manager
     -- layout draws nothing, so only its alert sounds remain.
+    Tab("General")
     Selector("Layout: ", "displayStyle", addon.LayoutChoices)
     local layoutHint = Hint("")
     local function IconLayout() return Style() == "icon" or Style() == "essential" end
@@ -1125,7 +1291,18 @@ function addon.CreateSettings(db, apply, frameName)
         function() return addon.EchoArtLayout(db) ~= nil end)
     When(Checkbox("Hide outside combat", "hideOutOfCombat", true, false), OwnDisplay)
 
+    -- How the tracker looks without a seal; the alert itself is under No seal active.
+    When(Section("Missing-seal look"), OwnDisplay)
+    When(Checkbox("Show missing-seal text", "showMissingText", true, false), OwnDisplay)
+    When(Selector("Missing symbol: ", "missingSymbol", addon.MissingSymbols), OwnDisplay)
+    -- The swing bar has an icon to stand in for only when it shows one.
+    When(Selector("Placeholder icon: ", "missingIcon", addon.MissingIcons),
+        function() return OwnDisplay() and (not IsSwing() or db.swingIcon == true) end)
+    When(Checkbox("Hide tracker when no seal is active", "hideWhenMissing", true, false), OwnDisplay)
+    When(Hint("Missing-seal text also follows Show seal name and\nShow status text."), OwnDisplay)
+
     -- Each alert keeps its timing, look, and sound together.
+    Tab("Alerts")
     Section("Refresh warning")
     Slider("Warning time: ", "threshold", 1, 30, 1, "%d seconds before the seal ends")
     When(Selector("Warning color: ", "warningColor", addon.WarningColors), OwnDisplay)
@@ -1136,14 +1313,8 @@ function addon.CreateSettings(db, apply, frameName)
     CustomNote("refresh")
 
     Section("No seal active")
-    -- These change the tracker's look, which Blizzard's Cooldown Manager replaces.
+    -- The glow and bounce change the tracker, which Blizzard's Cooldown Manager replaces.
     When(Selector("Combat alert: ", "missingAlert", addon.MissingAlertChoices), OwnDisplay)
-    When(Checkbox("Show missing-seal text", "showMissingText", true, false), OwnDisplay)
-    When(Selector("Missing symbol: ", "missingSymbol", addon.MissingSymbols), OwnDisplay)
-    -- The swing bar has an icon to stand in for only when it shows one.
-    When(Selector("Placeholder icon: ", "missingIcon", addon.MissingIcons),
-        function() return OwnDisplay() and (not IsSwing() or db.swingIcon == true) end)
-    When(Checkbox("Hide tracker when no seal is active", "hideWhenMissing", true, false), OwnDisplay)
     Checkbox("Play missing-seal sound", "missingSound", true, false)
     -- The native display can only confirm a missing seal outside combat.
     When(Checkbox("Missing sound only in combat", "missingCombatOnly", true, false),
@@ -1191,11 +1362,11 @@ function addon.CreateSettings(db, apply, frameName)
     end)
     message:SetScript("OnEditFocusLost", CommitMessage)
     controls[#controls + 1] = ResetMessage
-    When(Row({messageTitle, message}, 50, function(at)
+    When(Row({messageTitle, message}, 50, function(at, x)
         messageTitle:ClearAllPoints()
-        messageTitle:SetPoint("TOPLEFT", 26, at)
+        messageTitle:SetPoint("TOPLEFT", x + 26, at)
         message:ClearAllPoints()
-        message:SetPoint("TOPLEFT", 32, at - 20)
+        message:SetPoint("TOPLEFT", x + 32, at - 20)
     end), ScreenAlert)
     When(Slider("Alert text size: ", "echoAlertSize", 16, 72, 1, "%d"), ScreenAlert)
     When(Slider("Alert height: ", "echoAlertHeight", -400, 400, 10, "%d px from screen center"), ScreenAlert)
@@ -1206,6 +1377,8 @@ function addon.CreateSettings(db, apply, frameName)
         panel:Synchronize()
     end), ScreenAlert)
     When(Hint("Changing these shows the alert for a few seconds."), ScreenAlert)
+    -- Its own section, so the movable window can set it beside the screen alert.
+    Section("Echo sounds")
     Checkbox("Play sound at 3 Echoes", "echoMaxSound", true, false)
     Selector("3 Echoes sound: ", "echoMaxSoundChoice", addon.SoundOptions,
         TestSound("echoMax"), TestSound("echoMax"))
@@ -1215,8 +1388,11 @@ function addon.CreateSettings(db, apply, frameName)
         TestSound("echoUnleash"), TestSound("echoUnleash"))
     CustomNote("echoUnleash")
     Hint("In combat, Echoes are counted from melee hits with\nyour active seal, so a sound can rarely be off by one.")
+    -- Help for every alert's Test and sound choice, ending the alerts.
+    local alertsHint = Hint("")
 
     -- Settings shared by every alert's sound, after the alerts themselves.
+    Tab("Sound files")
     Section("Sounds")
     local channels = {}
     for _, channel in ipairs(addon.SoundChannels) do
@@ -1231,11 +1407,11 @@ function addon.CreateSettings(db, apply, frameName)
     fileTitle:SetText("File")
     local nameTitle = content:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     nameTitle:SetText("Name (optional)")
-    Row({fileTitle, nameTitle}, 18, function(at)
+    Row({fileTitle, nameTitle}, 18, function(at, x)
         fileTitle:ClearAllPoints()
-        fileTitle:SetPoint("TOPLEFT", 28, at)
+        fileTitle:SetPoint("TOPLEFT", x + 28, at)
         nameTitle:ClearAllPoints()
-        nameTitle:SetPoint("TOPLEFT", 190, at)
+        nameTitle:SetPoint("TOPLEFT", x + 190, at)
     end)
     for slot = 1, addon.MaxCustomSounds do SoundRow(slot) end
     soundStatus = Hint("")
@@ -1259,26 +1435,29 @@ function addon.CreateSettings(db, apply, frameName)
         if empty then soundRows[empty].file:SetFocus() end
     end)
     When(addSound, function() return SoundCount() < addon.MaxCustomSounds end)
-    local alertsHint = Hint("")
 
     -- Presets come first as the quick choice; the controls below fine-tune.
+    Tab("Style")
     When(Section("Style"), OwnDisplay)
     local function HasPresets() return #addon.PresetChoicesFor(db) > 0 end
     local presetHint = When(Hint(""), HasPresets)
     -- Presets that suit the layout fill a three-column grid in order.
-    local presetButtons, presetRows = {}, 0
+    local presetButtons = {}
     for _, choice in ipairs(addon.PresetChoices) do
         local preset = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
         preset:SetSize(106, 26)
         preset:SetText(choice.label)
         preset:SetScript("OnClick", function()
             addon.ApplyPreset(db, choice.key)
+            repack = true
             apply()
             panel:Synchronize()
         end)
         presetButtons[#presetButtons + 1] = {button = preset, choice = choice}
     end
-    local presetGrid = When(Row({}, function() return presetRows * 34 + 6 end, function(at)
+    -- Measured before placing, so the columns can be balanced first.
+    local function PresetRows() return math.ceil(#addon.PresetChoicesFor(db) / 3) end
+    local presetGrid = When(Row({}, function() return PresetRows() * 34 + 6 end, function(at, x)
         local shownPresets = {}
         for _, choice in ipairs(addon.PresetChoicesFor(db)) do shownPresets[choice.key] = true end
         local index = 0
@@ -1288,15 +1467,16 @@ function addon.CreateSettings(db, apply, frameName)
             if shown then
                 local column, row = index % 3, math.floor(index / 3)
                 entry.button:ClearAllPoints()
-                entry.button:SetPoint("TOPLEFT", 26 + column * 112, at - row * 34)
+                entry.button:SetPoint("TOPLEFT", x + 26 + column * 112, at - row * 34)
                 index = index + 1
             end
         end
-        presetRows = math.ceil(index / 3)
     end), HasPresets)
     function presetGrid.hide()
         for _, entry in ipairs(presetButtons) do entry.button:Hide() end
     end
+    -- Style comes in three sections so the movable window can balance its columns.
+    When(Section("Text"), OwnDisplay)
     When(Hint("Font size 0 uses the layout default."
         .. (useDropdowns and "" or "\nLeft/right-click choices to cycle.")), OwnDisplay)
     When(Selector("Font: ", "font", function() return addon.MediaChoices("font") end), OwnDisplay)
@@ -1313,6 +1493,7 @@ function addon.CreateSettings(db, apply, frameName)
     When(Slider("Countdown font size: ", "timerSize", 0, 40, 1, FontSize("timer")), OwnDisplay)
     When(Slider(function() return IsSwing() and "Label font size: " or "Seal name font size: " end,
         "nameSize", 0, 24, 1, FontSize("name")), OwnDisplay)
+    When(Section("Border & bar"), OwnDisplay)
     When(Selector("Border: ", "border", function() return addon.MediaChoices("border") end), OwnDisplay)
     -- The swing frame is Blizzard's art: Border only turns it on or off.
     When(Selector("Border color: ", "borderColor", addon.BorderColors),
@@ -1330,33 +1511,128 @@ function addon.CreateSettings(db, apply, frameName)
     When(Hint("Installed SharedMedia choices appear automatically."), OwnDisplay)
 
     -- Shows the rows that apply to the chosen layout and closes the gaps.
-    function panel:Relayout()
+    -- Hint texts that depend on the settings, which set their rows' heights.
+    local function UpdateTexts()
         layoutHint.SetText(addon.LayoutDescriptions[db.displayStyle] or "")
         alertsHint.SetText((addon.NativeDisplayActive
                 and "The missing sound plays once outside combat after a\nseal ends, including one lost during combat.\n" or "")
             -- Cycling buttons stay silent; only a dropdown pick previews.
             .. (useDropdowns and "Choosing a sound plays it. " or "")
-            .. "Test plays even when the\nalert is off or combat-only."
-            .. (addon.AlertsOnly(db) and ""
-                or "\nMissing-seal text also follows Show seal name and\nShow status text."))
-        presetHint.SetText("Presets change only the style settings below."
-            .. (IsSwing() and "\nOn the swing timer bar, Default restores Blizzard's\nswing timer look, fonts, and 0.0; the others change\nonly text and keep the bar's art. Match Blizzard's\nsize above copies its size." or ""))
+            .. "Test plays even when the\nalert is off or combat-only.")
+        presetHint.SetText("Presets change only the text, border, and bar settings."
+            .. (IsSwing() and "\nOn the swing timer bar, Default restores Blizzard's\nswing timer look, fonts, and 0.0; the others change\nonly text and keep the bar's art. Match Blizzard's\nsize (Position & size) copies its size." or ""))
         for _, entry in ipairs(customNotes) do entry.note.SetText(CustomNoteText(entry.alert)) end
-        local at = -10
+    end
+
+    -- The tallest tab's height with the current settings, each tab's
+    -- sections balanced into columns.
+    local function TallestTab()
+        local tabBlocks, block = {}, nil
         for _, row in ipairs(rows) do
-            local shown = not row.when or row.when() == true
-            for _, region in ipairs(row.frames) do region:SetShown(shown) end
-            if shown then
-                row.place(at)
-                at = at - (type(row.height) == "function" and row.height() or row.height)
-            elseif row.hide then
-                row.hide()
+            if row.section or not block then
+                block = {}
+                local tab = row.tab or 1
+                tabBlocks[tab] = tabBlocks[tab] or {}
+                table.insert(tabBlocks[tab], block)
+                block.height = 0
+            end
+            if not row.when or row.when() == true then
+                block.height = block.height + (type(row.height) == "function" and row.height() or row.height)
             end
         end
-        content:SetHeight(10 - at)
+        local tallest = 0
+        for _, list in pairs(tabBlocks) do
+            local heights, sums = {}, {}
+            for index, entry in ipairs(list) do heights[index] = entry.height end
+            for index, column in ipairs(addon.PackColumns(heights, columns)) do
+                sums[column] = (sums[column] or 0) + heights[index]
+            end
+            for _, sum in pairs(sums) do tallest = math.max(tallest, 20 + sum) end
+        end
+        return tallest
+    end
+
+    function panel:Relayout()
+        UpdateTexts()
+        -- Each section is a block from its heading to the next; the rows
+        -- before the first heading are the first block.
+        local blocks, tabHeights = {}, {}
+        for _, row in ipairs(rows) do
+            if row.section or #blocks == 0 then
+                blocks[#blocks + 1] = {first = row, rows = {}, height = 0, tab = row.tab or 1}
+            end
+            local block = blocks[#blocks]
+            row.shown = not row.when or row.when() == true
+            row.measured = row.shown and (type(row.height) == "function" and row.height() or row.height) or 0
+            block.rows[#block.rows + 1] = row
+            block.height = block.height + row.measured
+            tabHeights[block.tab] = (tabHeights[block.tab] or 0) + row.measured
+        end
+        -- Tabs with nothing that applies (Style under Blizzard's Cooldown
+        -- Manager) are disabled; the first tab replaces a shown one that empties.
+        local tabbed = Tabbed()
+        if (tabHeights[shownTab] or 0) == 0 then shownTab = 1 end
+        for index, tab in ipairs(tabs) do
+            tab.button:SetEnabled((tabHeights[index] or 0) > 0)
+            if index == shownTab then tab.button:LockHighlight() else tab.button:UnlockHighlight() end
+        end
+        local shownBlocks = {}
+        for _, block in ipairs(blocks) do
+            block.visible = not tabbed or block.tab == shownTab
+            if block.visible then shownBlocks[#shownBlocks + 1] = block end
+        end
+        -- Columns are balanced when the window opens, the tab or layout
+        -- changes, not on every click, so sections stay put while settings change.
+        if repack or packedColumns ~= columns then
+            local heights = {}
+            for index, block in ipairs(shownBlocks) do heights[index] = block.height end
+            for index, column in ipairs(addon.PackColumns(heights, columns)) do
+                shownBlocks[index].first.column = column
+            end
+            repack, packedColumns = false, columns
+        end
+        local tops = {}
+        for column = 1, columns do tops[column] = -10 end
+        for _, block in ipairs(blocks) do
+            local column = math.min(block.first.column or 1, columns)
+            local x = (column - 1) * addon.SettingsColumnWidth
+            for _, row in ipairs(block.rows) do
+                local shown = row.shown and block.visible
+                for _, region in ipairs(row.frames) do region:SetShown(shown) end
+                if shown then
+                    row.place(tops[column], x)
+                    tops[column] = tops[column] - row.measured
+                elseif row.hide then
+                    row.hide()
+                end
+            end
+        end
+        local bottom = math.min(unpack(tops))
+        content:SetSize(columns * addon.SettingsColumnWidth - 20, 10 - bottom)
+        -- The window keeps one size for every tab and every layout: the
+        -- tallest tab in any layout. It is sized only when it opens, so
+        -- neither clicks, tabs, nor layout changes resize it; a tab that
+        -- grows past it scrolls until the window is opened again.
+        local windowHeight = tabbed and 0 or 10 - bottom
+        if tabbed and (resize or packedColumns ~= sizedColumns) then
+            local style = db.displayStyle
+            for _, layout in ipairs(addon.LayoutChoices) do
+                db.displayStyle = layout.key
+                UpdateTexts()
+                windowHeight = math.max(windowHeight, TallestTab())
+            end
+            db.displayStyle = style
+            UpdateTexts()
+        end
+        if self.FitContent and (not tabbed or resize or packedColumns ~= sizedColumns) then
+            self:FitContent(windowHeight)
+            resize, sizedColumns = false, packedColumns
+        end
     end
 
     function panel:Synchronize()
+        if frameName then columns = WindowColumns() end
+        if db.displayStyle ~= appliedStyle then repack = true end
         appliedStyle = db.displayStyle
         syncing = true
         for _, update in ipairs(controls) do update() end
@@ -1367,6 +1643,7 @@ function addon.CreateSettings(db, apply, frameName)
     panel.refresh = panel.OnRefresh
     panel:SetScript("OnShow", function(self)
         ClearStatus()
+        repack, resize = true, true
         if self.embedded then
             self:SetFrameStrata(self:GetParent():GetFrameStrata())
         end
@@ -1374,7 +1651,56 @@ function addon.CreateSettings(db, apply, frameName)
         apply()
         TrackShown(self, true)
     end)
-    panel:SetScript("OnHide", function(self) TrackShown(self, false) end)
+    -- Ends a drag of the resize grip and keeps the size it reached.
+    local function FinishSizing()
+        panel:StopMovingOrSizing()
+        sizing = false
+        SaveWindow(panel, panel:GetWidth(), panel:GetHeight())
+    end
+    panel:SetScript("OnHide", function(self)
+        -- Escape can close the window mid-drag, before the grip's OnDragStop.
+        if sizing then FinishSizing() end
+        TrackShown(self, false)
+    end)
+
+    -- Dragging the grip resizes the window: narrow enough and it drops to
+    -- one column, short enough and the settings scroll. Double-click goes
+    -- back to fitting the settings. Sizing starts only once the mouse moves,
+    -- so clicks, and so a double-click, never resize it first.
+    grip:RegisterForDrag("LeftButton")
+    grip:RegisterForClicks("LeftButtonUp")
+    grip:SetScript("OnDragStart", function()
+        sizing = true
+        panel:StartSizing("BOTTOMRIGHT")
+    end)
+    grip:SetScript("OnDragStop", function()
+        if not sizing then return end
+        FinishSizing()
+        columns = WindowColumns()
+        repack, resize = true, true
+        panel:Relayout()
+    end)
+    grip:SetScript("OnDoubleClick", function()
+        if type(db.settingsWindow) == "table" then
+            db.settingsWindow.width, db.settingsWindow.height = nil, nil
+        end
+        columns = WindowColumns()
+        repack, resize = true, true
+        panel:Relayout()
+    end)
+    Tooltip(grip, "Resize", "Drag to resize the window.\nDouble-click to fit the settings again.")
+    -- While dragging, the columns follow the width.
+    panel:HookScript("OnSizeChanged", function(self)
+        if not sizing then return end
+        local width = self:GetWidth()
+        if type(width) ~= "number" then return end
+        local wanted = math.min(ColumnsFor(width), WindowColumns(true))
+        if wanted ~= columns then
+            columns = wanted
+            repack = true
+            self:Relayout()
+        end
+    end)
     panel:Hide()
     return panel
 end
@@ -1408,7 +1734,7 @@ local function PlaceWindow(window, saved)
         and addon.IsFiniteNumber(saved.x) and addon.IsFiniteNumber(saved.y) then
         window:SetPoint(saved.point, UIParent, saved.relativePoint, saved.x, saved.y)
     else
-        window:SetPoint("RIGHT", UIParent, "RIGHT", -60, 0)
+        window:SetPoint("RIGHT", UIParent, "RIGHT", -windowInset, 0)
     end
 end
 

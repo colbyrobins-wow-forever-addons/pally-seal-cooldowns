@@ -66,6 +66,55 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-24: Tabbed, multi-column settings window (experiment)
+
+- The movable window (`/psc`, minimap button) has tabs: General, Alerts,
+  Sound files, Style. Each tab lays its sections side by side in up to two 400 px
+  columns, balanced so the taller column is shortest. The window keeps one
+  size on every tab and layout: the tallest tab in any layout (up to the
+  screen's height), set only when it opens. Clicks, tabs, layout changes,
+  and presets never resize it; a tab that outgrows it scrolls until the
+  window is reopened. Columns rebalance on open, tab or layout change, and presets, not on
+  each click. Tabs with nothing that applies are disabled. Blizzard's
+  embedded options page keeps every section on one scrolling page.
+- Style is split into Style (presets), Text, and Border & bar, and the Echo
+  sounds have their own section, so those tabs fill both columns. Help text
+  no longer says "above" or "below" for settings on other tabs.
+- Review fixes: every tab is measured the same way so switching tabs never
+  resizes the window; switching tabs saves and leaves the box being typed
+  in; a one-column window is wide enough for the tab buttons; only open,
+  tab or layout changes, and presets rebalance the columns (not Reset,
+  Match Blizzard's size, or custom sound edits).
+- The missing-seal look (Show missing-seal text, Missing symbol,
+  Placeholder icon, Hide tracker when no seal is active) moved from No seal
+  active to a new Missing-seal look section after What to show, so the
+  Alerts tab holds only alerts and Show seal icon reveals Placeholder icon
+  on its own tab. The Test help moved from the end of Sounds to the end of
+  the alerts.
+- A resize grip in the window's bottom right corner: dragging resizes it
+  (narrower than two columns drops to one, live; shorter scrolls), and the
+  size is saved with the position in `settingsWindow` (`width`, `height`)
+  and replaces the automatic fit. Double-click the grip to fit the settings
+  again; sizing starts only on a drag, since starting it on mouse down made
+  each double-click land on a different size in game. Blizzard's options
+  page has no grip.
+- Second review's fixes: the window opens with two columns only where it
+  clears the tracker's default place (screens at least 1908 UI px wide);
+  smaller screens open with one, and dragging the grip wider gives two. It
+  first opens 20 px from the right edge (was 60) so 1920 px screens keep
+  two. A resize up to 20 px too narrow keeps both columns and widens back to
+  fit them, and sizes are saved in whole pixels. Closing the window mid-resize ends the resize and
+  saves the size.
+- Simulated window: 824 x 617 px in every layout, or 824 x 679 px with
+  the Unsealed Wrath screen alert on (Alerts is then tallest).
+- Local: all Lua suites pass through Lupa (Docker Desktop was not running,
+  so luacheck was skipped); `git diff --check` clean. Tested
+  uncommitted on base `e43d87b`.
+- In game: the user tested the build and accepted it on 2026-12-24. Individual
+  checks were not reported (resizing, Escape during a resize, dropdowns and
+  edit boxes in the second column, embedded page).
+- No version change.
+
 ### 2026-12-23: Carried forward from 0.1.38
 
 - Published `v0.1.38` by tag (history entry "Pally Seal Cooldowns 0.1.38

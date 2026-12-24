@@ -110,16 +110,16 @@ local order = {
     {"CheckButton", "Show countdown only when refresh is due"},
     {"CheckButton", "Show Echo border"},
     {"CheckButton", "Hide outside combat"},
+    {"CheckButton", "Show missing-seal text"},
+    {"Button", "Missing symbol: "},
+    {"Button", "Placeholder icon: "},
+    {"CheckButton", "Hide tracker when no seal is active"},
     {"Slider", "Warning time: "},
     {"Button", "Warning color: "},
     {"CheckButton", "Play refresh warning sound"},
     {"CheckButton", "Refresh sound only in combat"},
     {"Button", "Refresh sound: "},
     {"Button", "Combat alert: "},
-    {"CheckButton", "Show missing-seal text"},
-    {"Button", "Missing symbol: "},
-    {"Button", "Placeholder icon: "},
-    {"CheckButton", "Hide tracker when no seal is active"},
     {"CheckButton", "Play missing-seal sound"},
     {"CheckButton", "Missing sound only in combat"},
     {"Button", "Missing sound: "},
@@ -634,7 +634,7 @@ assert(HeadingTop("Sounds") < HeadingTop("Unsealed Wrath") and HeadingTop("Sound
 assert(SoundMenu()[#SoundMenu()].label == "Custom file", "Without a file, Custom file follows the built-ins")
 db.missingSoundChoice = "custom"
 panel:Synchronize()
-assert(Note("No file for Custom file yet;\nset one under Sounds below."), "The alert says where to set the file")
+assert(Note("No file for Custom file yet;\nset one under Sounds."), "The alert says where to set the file")
 -- Enter on a new file saves and plays it; the box shows only the file name.
 Enter(row1.file, "alert.wav")
 assert(db.customSoundPath == alertPath and row1.file.value == "alert.wav" and filePlayed == alertPath)
@@ -1104,7 +1104,7 @@ for _, hidden in ipairs({{"CheckButton", "Show active seal"}, {"CheckButton", "S
     {"CheckButton", "Show seal icon"}, {"CheckButton", "Color the bar by seal"}, {"Button", "Fury: "}}) do
     assert(not Shown(hidden[1], hidden[2]), hidden[2] .. " does not apply when nothing is drawn")
 end
-for _, label in ipairs({"Position & size", "What to show", "Style"}) do
+for _, label in ipairs({"Position & size", "What to show", "Missing-seal look", "Style"}) do
     assert(not HeadingTop(label), label .. " section is hidden when nothing is drawn")
 end
 for _, kept in ipairs({{"Slider", "Warning time: "}, {"CheckButton", "Play refresh warning sound"},
@@ -1268,7 +1268,7 @@ addon.OpenSettings(db, apply)
 assert(not window.shown, "Slash/minimap toggle the window closed")
 -- Dragging the window saves where it was left.
 window.scripts.OnDragStop(window)
-assert(db.settingsWindow and db.settingsWindow.point == "RIGHT" and db.settingsWindow.x == -60)
+assert(db.settingsWindow and db.settingsWindow.point == "RIGHT" and db.settingsWindow.x == -20)
 window.point = {"TOPLEFT", UIParent, "TOPLEFT", 40, -30}
 window.scripts.OnDragStop(window)
 assert(db.settingsWindow.point == "TOPLEFT" and db.settingsWindow.x == 40 and db.settingsWindow.y == -30)
@@ -1458,4 +1458,244 @@ end
 assert(styleHelp and not styleHelp:find("Left/right", 1, true), "Dropdown help does not mention cycling")
 assert(soundHelp and soundHelp:find("Choosing a sound plays it", 1, true), "Dropdown picks preview sounds")
 DoesTemplateExist = nil
+
+-- Packing keeps sections in order and makes the tallest column as short as it can.
+local function Packed(heights, columns) return table.concat(addon.PackColumns(heights, columns), ",") end
+assert(Packed({100, 100, 100}, 3) == "1,2,3", "Equal sections get a column each")
+assert(Packed({300, 100, 100, 100}, 2) == "1,2,2,2", "A tall section takes a column of its own")
+assert(Packed({100, 100}, 4) == "1,2", "Never more columns than sections")
+assert(Packed({50, 60, 70}, 1) == "1,1,1", "One column holds every section in order")
+assert(#addon.PackColumns({}, 3) == 0, "No sections need no columns")
+
+-- The movable window shows one tab of sections at a time, in up to two columns.
+local cdb = {}
+for key, value in pairs(db) do cdb[key] = value end
+cdb.displayStyle, cdb.echoAlert = "bar", false
+UIParent.width = 1920
+rawset(UIParent, "GetHeight", function() return 900 end)
+local wide = addon.CreateSettings(cdb, function() end, "PallySealCooldownsColumnsTest")
+wide:Synchronize()
+assert(wide:GetColumns() == 2, "A wide screen still gets only two columns")
+assert(wide.width == 2 * addon.SettingsColumnWidth - 20 + 44 and wide.height <= 860,
+    "The window is as wide as its columns and no taller than the screen")
+local tabNames = {}
+for index, tab in ipairs(wide.tabs) do tabNames[index] = tab.name end
+assert(table.concat(tabNames, ",") == "General,Alerts,Sound files,Style", "The window has four tabs")
+local tabSections = {
+    {"Position & size", "What to show", "Missing-seal look"},
+    {"Refresh warning", "No seal active", "Unsealed Wrath", "Echo sounds"},
+    {"Sounds"},
+    {"Style", "Text", "Border & bar"},
+}
+local function Headings(view)
+    local found = {}
+    for _, widget in ipairs(widgets) do
+        if widget.kind == "Region" and widget.parent == view.content and widget.shown then
+            for _, names in ipairs(tabSections) do
+                for _, name in ipairs(names) do
+                    if widget.value == name then found[name] = {x = widget.point[2], y = widget.point[3]} end
+                end
+            end
+        end
+    end
+    return found
+end
+local function ShowTab(view, index) view.tabs[index].button.scripts.OnClick(view.tabs[index].button) end
+-- The General tab opens first, with the layout choice at its top left.
+local layoutChoice = FindIn(wide, "Button", "Layout: ")
+assert(layoutChoice.shown and layoutChoice.point[2] == 26 and layoutChoice.point[3] == -10,
+    "The layout choice starts the first tab")
+local heights = {}
+for index, names in ipairs(tabSections) do
+    ShowTab(wide, index)
+    heights[index] = wide.height
+    local headings, count, previousHeading = Headings(wide), 0, nil
+    for _ in pairs(headings) do count = count + 1 end
+    assert(count == #names, "Only the " .. wide.tabs[index].name .. " tab's sections are shown")
+    for _, name in ipairs(names) do
+        local heading = headings[name]
+        assert(heading, name .. " is on the " .. wide.tabs[index].name .. " tab")
+        -- Reading order: down a column, then on to the next column.
+        assert(not previousHeading or heading.x > previousHeading.x
+            or (heading.x == previousHeading.x and heading.y < previousHeading.y), name .. " follows in reading order")
+        previousHeading = heading
+    end
+end
+assert(not layoutChoice.shown, "Other tabs hide the layout choice")
+assert(heights[1] == heights[2] and heights[2] == heights[3] and heights[3] == heights[4]
+    and heights[1] > 300, "The window is the same size on every tab")
+-- A click that shows more rows leaves every section where it was.
+ShowTab(wide, 2)
+local before, sizeBefore = Headings(wide), wide.height
+Click(FindIn(wide, "CheckButton", "Show screen alert at 3 Echoes"), true)
+assert(cdb.echoAlert == true and FindIn(wide, "Slider", "Alert text size: ").shown)
+for name, heading in pairs(Headings(wide)) do
+    assert(heading.x == before[name].x, name .. " stays in its column after a click")
+end
+-- Neither a click that adds rows nor switching tabs resizes the window.
+assert(wide.height == sizeBefore, "A click that adds rows does not resize the window")
+for index = 1, #wide.tabs do
+    ShowTab(wide, index)
+    assert(wide.height == sizeBefore, "The window keeps its size on the " .. wide.tabs[index].name .. " tab")
+end
+-- Showing the swing bar's seal icon adds Placeholder icon beside it on the
+-- General tab, and leaves the window's size alone.
+cdb.displayStyle, cdb.swingIcon = "swing", false
+wide:Synchronize()
+local swingSize = wide.height
+ShowTab(wide, 1)
+assert(not FindIn(wide, "Button", "Placeholder icon: ").shown)
+Click(FindIn(wide, "CheckButton", "Show seal icon"), true)
+assert(cdb.swingIcon == true and FindIn(wide, "Button", "Placeholder icon: ").shown,
+    "Placeholder icon appears on the same tab as Show seal icon")
+assert(wide.height == swingSize, "Show seal icon does not resize the window")
+-- Reopening sizes the window again, to fit the tallest tab now.
+cdb.echoAlert = false
+wide.scripts.OnShow(wide)
+local smaller = wide.height
+cdb.echoAlert = true
+wide.scripts.OnShow(wide)
+assert(wide.height >= smaller, "Reopening fits the window to the rows now shown")
+-- Switching layouts never resizes the window: it fits the tallest layout.
+local layoutSize = wide.height
+for _, layout in ipairs(addon.LayoutChoices) do
+    cdb.displayStyle = layout.key
+    wide:Synchronize()
+    assert(wide.height == layoutSize, "The window keeps its size on the " .. layout.label .. " layout")
+end
+cdb.displayStyle = "bar"
+wide:Synchronize()
+ShowTab(wide, 2)
+local function TextIn(view, text)
+    for _, widget in ipairs(widgets) do
+        if widget.kind == "Region" and widget.parent == view.content and widget.shown
+            and type(widget.value) == "string" and widget.value:find(text, 1, true) then return widget end
+    end
+end
+assert(TextIn(wide, "Test plays even when"), "The Test help is on the Alerts tab")
+ShowTab(wide, 1)
+assert(TextIn(wide, "Missing-seal text also follows") and FindIn(wide, "CheckButton", "Hide tracker when no seal").shown,
+    "The missing-seal look is on the General tab")
+ShowTab(wide, 2)
+-- Switching tabs leaves (and so saves) the box being typed in.
+local typing, cleared = {}, false
+typing.ClearFocus = function() cleared = true end
+GetCurrentKeyBoardFocus = function() return typing end
+ShowTab(wide, 3)
+assert(cleared, "Switching tabs takes focus from the box being typed in")
+GetCurrentKeyBoardFocus = nil
+-- Blizzard's Cooldown Manager layout leaves nothing to style, so that tab is off.
+ShowTab(wide, 4)
+cdb.displayStyle = "blizzard"
+wide:Synchronize()
+assert(wide.tabs[4].button.enabled == false and wide.tabs[1].button.enabled == true,
+    "An empty tab is disabled")
+assert(layoutChoice.shown, "An emptied tab gives way to the first tab")
+cdb.displayStyle = "bar"
+-- Blizzard's options page keeps every section on one page, in one column.
+local embeddedWide = addon.CreateSettings(cdb, function() end)
+embeddedWide:SetEmbedded(true)
+embeddedWide:Synchronize()
+assert(embeddedWide:GetColumns() == 1, "The embedded options page is one column")
+-- A screen with room for one column still fits all the tab buttons.
+UIParent.width = 600
+local narrow = addon.CreateSettings(cdb, function() end, "PallySealCooldownsNarrowTest")
+narrow:Synchronize()
+assert(narrow:GetColumns() == 1 and narrow.width >= 58 + #narrow.tabs * 96, "The tabs fit a one-column window")
+local embeddedHeadings, embeddedCount = Headings(embeddedWide), 0
+for _ in pairs(embeddedHeadings) do embeddedCount = embeddedCount + 1 end
+assert(embeddedCount == 11, "The embedded page shows every section")
+-- The grip in the corner resizes the movable window, and the size is kept.
+UIParent.width = 1920
+cdb.displayStyle, cdb.settingsWindow = "bar", nil
+local sized = addon.CreateSettings(cdb, function() end, "PallySealCooldownsGripTest")
+rawset(sized, "GetHeight", function(self) return rawget(self, "height") end)
+sized.point = {"RIGHT", UIParent, "RIGHT", -60, 0}
+sized.scripts.OnShow(sized)
+local grip = sized.resizeGrip
+assert(grip.shown and sized:GetColumns() == 2, "The movable window has a resize grip")
+local fitWidth, fitHeight = sized.width, sized.height
+grip.scripts.OnDragStart(grip, "LeftButton")
+-- Dragging narrower than two columns drops to one, live.
+sized.width, sized.height = 520, 400
+sized.scripts.OnSizeChanged(sized)
+assert(sized:GetColumns() == 1 and sized.width == 520, "Narrowing the window drops to one column while dragging")
+grip.scripts.OnDragStop(grip)
+assert(cdb.settingsWindow.width == 520 and cdb.settingsWindow.height == 400
+    and cdb.settingsWindow.point == "RIGHT", "The chosen size is saved with the position")
+-- Reopening keeps the chosen size and its columns.
+sized.scripts.OnShow(sized)
+assert(sized.width == 520 and sized.height == 400 and sized:GetColumns() == 1, "Reopening keeps the chosen size")
+-- Moving the window keeps the size too.
+sized.point = {"TOPLEFT", UIParent, "TOPLEFT", 40, -30}
+sized.scripts.OnDragStop(sized)
+assert(cdb.settingsWindow.width == 520 and cdb.settingsWindow.x == 40, "Moving keeps the chosen size")
+-- Widening while dragging brings the second column back.
+grip.scripts.OnDragStart(grip, "LeftButton")
+sized.width = 900
+sized.scripts.OnSizeChanged(sized)
+assert(sized:GetColumns() == 2, "Widening the window brings back two columns")
+grip.scripts.OnDragStop(grip)
+-- Double-click goes back to fitting the settings.
+grip.scripts.OnDoubleClick(grip)
+assert(cdb.settingsWindow.width == nil and sized.width == fitWidth and sized.height == fitHeight
+    and sized:GetColumns() == 2, "Double-clicking the grip fits the settings again")
+-- Clicks alone never start sizing, and every double-click fits the same size.
+assert(grip.scripts.OnMouseDown == nil and grip.scripts.OnMouseUp == nil, "A click on the grip does not resize")
+for _ = 1, 3 do
+    sized.width, sized.height = sized.width - 7, sized.height - 5
+    grip.scripts.OnDoubleClick(grip)
+    assert(sized.width == fitWidth and sized.height == fitHeight, "Each double-click fits the same size")
+end
+-- Resizing only the height survives a little sideways drift, and the saved
+-- size is whole pixels.
+grip.scripts.OnDragStart(grip, "LeftButton")
+sized.width, sized.height = fitWidth - 10.4, 450.3
+sized.scripts.OnSizeChanged(sized)
+assert(sized:GetColumns() == 2, "A small sideways drift keeps both columns")
+grip.scripts.OnDragStop(grip)
+assert(sized:GetColumns() == 2 and cdb.settingsWindow.width == fitWidth - 10
+    and cdb.settingsWindow.height == 450, "The drifted size is saved in whole pixels")
+assert(sized.width == fitWidth and sized.height == 450, "The window widens so the second column is not cut off")
+sized.scripts.OnShow(sized)
+assert(sized:GetColumns() == 2 and sized.width == fitWidth,
+    "Reopening after a small drift keeps both columns, uncut")
+grip.scripts.OnDoubleClick(grip)
+-- Closing the window mid-drag ends the resize and keeps its size.
+local stops = 0
+rawset(sized, "StopMovingOrSizing", function() stops = stops + 1 end)
+grip.scripts.OnDragStart(grip, "LeftButton")
+sized.width, sized.height = 520, 400
+sized.scripts.OnSizeChanged(sized)
+sized.scripts.OnHide(sized)
+assert(stops == 1 and cdb.settingsWindow.width == 520, "Closing the window ends the resize")
+grip.scripts.OnDragStop(grip)
+assert(stops == 1, "A late drag stop does nothing more")
+sized.scripts.OnShow(sized)
+grip.scripts.OnDoubleClick(grip)
+assert(sized.width == fitWidth and sized.height == fitHeight, "The grip still works after closing mid-drag")
+sized.scripts.OnHide(sized)
+assert(stops == 1, "Closing the window normally stops nothing")
+-- The window opens with two columns only where it clears the default tracker,
+-- 110 px either side of the screen's center.
+for _, screen in ipairs({{1365, 1}, {1600, 1}, {1907, 1}, {1908, 2}, {1920, 2}}) do
+    UIParent.width = screen[1]
+    sized.scripts.OnShow(sized)
+    assert(sized:GetColumns() == screen[2], "Columns on a " .. screen[1] .. " px wide screen")
+    assert(screen[1] - 20 - sized.width >= screen[1] / 2 + 110, "The window opens clear of the tracker")
+end
+-- A smaller screen still gives two columns to a player who widens the window.
+UIParent.width = 1365
+sized.scripts.OnShow(sized)
+grip.scripts.OnDragStart(grip, "LeftButton")
+sized.width = fitWidth
+sized.scripts.OnSizeChanged(sized)
+grip.scripts.OnDragStop(grip)
+sized.scripts.OnShow(sized)
+assert(sized:GetColumns() == 2 and sized.width == fitWidth, "Widening gives two columns on a smaller screen")
+-- Blizzard's options page has no grip.
+assert(not embeddedWide.resizeGrip.shown, "The embedded page has no resize grip")
+cdb.settingsWindow = nil
+UIParent.width = nil
+rawset(UIParent, "GetHeight", nil)
 io.write("Settings interaction tests passed.\n")
