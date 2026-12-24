@@ -213,4 +213,33 @@ assert(addon.FindEcho(function() return secret end) == nil and addon.FindEcho(fu
 
 assert(addon.SampleEcho(0) == nil and addon.SampleEcho(2).stacks == 1 and addon.SampleEcho(6).stacks == 3)
 assert(addon.SampleEcho(10).id == addon.EchoSeals[2].id)
+-- Without the talent (another spec or talent build), nothing of the Echoes shows.
+assert(addon.EchoTalentMissing == false and addon.UpdateEchoTalent() == false, "No API keeps the emblem")
+local asked
+IsPlayerSpell = function(id) asked = id; return false end
+db.displayStyle, db.echoEmblem, db.echoSealBox, db.echoPosition = "bar", "circles", true, "middle"
+assert(addon.UpdateEchoTalent() and addon.EchoTalentMissing and asked == 1310735)
+assert(addon.UpdateEchoTalent() == false, "Reports only changes")
+assert(addon.EchoLayout(db) == nil and addon.SealBoxLayout(db) == nil)
+assert(not addon.EchoReplacesName(db), "The short bar shows the seal name again")
+assert(addon.EchoArtLayout(db) and addon.SealBoxAvailable(db), "Settings still offer the emblem's options")
+echo = addon.CreateLegacyEcho(Region(), Region())
+addon.LayoutLegacyEcho(echo, db)
+addon.CoverLegacyEcho(echo, db, false)
+addon.ShowLegacyEcho(echo, {id = 1311703, stacks = 3}, db)
+assert(not echo.base.shown and not echo.boxShown and Shown() == "")
+db.displayStyle, db.echoBorder = "icon", true
+assert(addon.EchoLayout(db) == nil and addon.IconBarOffset(db) == -2, "No border room on the icon")
+IsPlayerSpell = function() return true end
+assert(addon.UpdateEchoTalent() and not addon.EchoTalentMissing and addon.IconBarOffset(db) == -5)
+-- Unreadable answers keep the emblem.
+for _, answer in ipairs({function() return secret end, function() error("x") end,
+    function() return nil end}) do
+    IsPlayerSpell = answer
+    assert(addon.UpdateEchoTalent() == false and not addon.EchoTalentMissing)
+end
+IsPlayerSpell = nil
+assert(addon.EchoTalentName() == "Echo 1310735", "Named by the client")
+C_Spell.GetSpellName = function() return secret end
+assert(addon.EchoTalentName() == "Unsealed Wrath")
 io.write("Echo tests passed.\n")

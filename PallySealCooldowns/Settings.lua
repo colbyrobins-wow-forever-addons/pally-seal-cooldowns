@@ -1112,14 +1112,17 @@ function addon.CreateSettings(db, apply, frameName)
     When(Checkbox("Show active seal beside the Echoes", "echoSealBox", true, false),
         function() return addon.SealBoxAvailable(db) end)
     When(Checkbox("Show Echo border", "echoBorder", true, false), IconLayout)
+    -- Other specs and talent builds have no Echoes, so the tracker leaves them out.
+    When(Hint("Echoes hidden: " .. addon.EchoTalentName() .. " is not learned."),
+        function() return addon.EchoTalentMissing and addon.EchoArtLayout(db) ~= nil end)
     When(Selector("Emblem position: ", "echoPosition", addon.EchoPositions),
-        function() return (Style() == "bar" or Style() == "swing") and addon.EchoLayout(db) ~= nil end)
+        function() return (Style() == "bar" or Style() == "swing") and addon.EchoArtLayout(db) ~= nil end)
     When(Hint("Middle of bar hides the seal name while a seal is active."),
         function() return addon.EchoReplacesName(db) end)
     When(Checkbox("Pulse at 3 Echoes", "echoPulse", true, false),
-        function() return addon.EchoLayout(db) ~= nil end)
+        function() return addon.EchoArtLayout(db) ~= nil end)
     When(Checkbox("Show Echo timer", "echoTimer", true, false),
-        function() return addon.EchoLayout(db) ~= nil end)
+        function() return addon.EchoArtLayout(db) ~= nil end)
     When(Checkbox("Hide outside combat", "hideOutOfCombat", true, false), OwnDisplay)
 
     -- Each alert keeps its timing, look, and sound together.

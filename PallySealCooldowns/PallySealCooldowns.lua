@@ -959,6 +959,7 @@ frame:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
         addon.RegisterSettings(db, ApplySettings)
         if event == "PLAYER_ENTERING_WORLD" then
             worldEntered = true
+            addon.UpdateEchoTalent()
             addon.WatchCooldownViewer(RefreshCooldownViewer)
             ApplyPosition()
         end
@@ -971,6 +972,8 @@ frame:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
     elseif event == "SPELLS_CHANGED" then
         BuildSealNames()
         addon.ResetSealNames()
+        -- A spec or talent change adds or removes the Echo emblem and sounds.
+        if addon.UpdateEchoTalent() then ApplySettings() end
         ScanAuras()
     elseif event ~= "UNIT_AURA" or unit == "player" then
         ScanAuras()

@@ -40,9 +40,32 @@ local function Art(db)
     end
 end
 
+-- The talent that stores Echoes. True only when the client says the player
+-- lacks it (another spec or talent build); an unreadable answer keeps the emblem.
+addon.EchoTalentID = 1310735
+addon.EchoTalentMissing = false
+
+-- Rereads the talent; returns true when the answer changed.
+function addon.UpdateEchoTalent()
+    local ok, known = false, nil
+    if type(IsPlayerSpell) == "function" then ok, known = pcall(IsPlayerSpell, addon.EchoTalentID) end
+    local missing = ok and addon.IsReadable(known) and known == false
+    if missing == addon.EchoTalentMissing then return false end
+    addon.EchoTalentMissing = missing
+    return true
+end
+
+-- The talent's name for messages, from the client when it can be read.
+function addon.EchoTalentName()
+    local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(addon.EchoTalentID)
+    if addon.IsReadable(name) and type(name) == "string" and name ~= "" then return name end
+    return "Unsealed Wrath"
+end
+
 -- Emblem size and its center's offset from the tracker's TOPLEFT, or nil when
--- none shows. From settings only: native aura geometry is secret.
-function addon.EchoLayout(db)
+-- none shows. From settings only: native aura geometry is secret. Ignores the
+-- talent, so settings can still offer the emblem's options.
+function addon.EchoArtLayout(db)
     local art = Art(db)
     if not art then return nil end
     if db.displayStyle == "icon" or db.displayStyle == "essential" then
@@ -72,14 +95,20 @@ function addon.EchoLayout(db)
     return {art = art, x = x, y = y, scale = scale, width = artWidth * scale, height = artHeight * scale}
 end
 
+-- The emblem as drawn: none without the talent, so other specs see no empty Echoes.
+function addon.EchoLayout(db)
+    if addon.EchoTalentMissing then return nil end
+    return addon.EchoArtLayout(db)
+end
+
 -- Top of the thin bar under an icon layout: clear of the border around the large icon.
 function addon.IconBarOffset(db)
-    return db.displayStyle == "icon" and db.echoBorder and -5 or -2
+    return db.displayStyle == "icon" and addon.EchoLayout(db) and -5 or -2
 end
 
 -- Whether the emblem is one of the seal icon emblems, which can show the box.
 function addon.SealBoxAvailable(db)
-    local box = addon.EchoLayout(db)
+    local box = addon.EchoArtLayout(db)
     return box ~= nil and iconSlots[box.art] ~= nil
 end
 

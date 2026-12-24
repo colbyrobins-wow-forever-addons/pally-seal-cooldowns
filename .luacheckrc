@@ -41,6 +41,7 @@ read_globals = {
     "InterfaceOptions_AddCategory",
     "InterfaceOptionsFrame",
     "InterfaceOptionsFrame_OpenToCategory",
+    "IsPlayerSpell",
     "issecretvalue",
     "LibStub",
     "Minimap",

@@ -10,7 +10,7 @@ local _, addon = ...
 -- auras is not: a removal alone stores nothing, though with another seal it
 -- is the unleash. An unrelated aura change at the same moment can still count
 -- a miss. The sounds
--- are off by default and assume the talent, which nothing readable confirms.
+-- are off by default, and silent when the client says the talent is not learned.
 local db
 local registered = false
 local echoSeal, echoCount, echoExpires = nil, 0, 0
@@ -168,10 +168,10 @@ end
 local driver = CreateFrame("Frame")
 driver:SetScript("OnEvent", OnEvent)
 
--- Listens only while either sound is on.
+-- Listens only while either sound is on and the talent is not known to be missing.
 function addon.UpdateEchoSounds(settings)
     db = settings
-    local wanted = addon.EchoSoundsWanted(db)
+    local wanted = addon.EchoSoundsWanted(db) and not addon.EchoTalentMissing
     if wanted == registered then return end
     registered = wanted
     for _, event in ipairs({"PLAYER_SWING", "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_REGEN_ENABLED"}) do

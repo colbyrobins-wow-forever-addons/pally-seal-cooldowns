@@ -42,6 +42,13 @@ db.echoMaxSound = true
 addon.UpdateEchoSounds(db)
 assert(driver.events.PLAYER_SWING and driver.events.UNIT_AURA and driver.events.PLAYER_DEAD)
 local function Fire(...) driver.scripts.OnEvent(driver, ...) end
+-- Without the talent nothing listens, whatever the settings.
+addon.EchoTalentMissing = true
+addon.UpdateEchoSounds(db)
+assert(not driver.events.PLAYER_SWING and not driver.events.UNIT_AURA, "Silent without the talent")
+addon.EchoTalentMissing = false
+addon.UpdateEchoSounds(db)
+assert(driver.events.PLAYER_SWING and driver.events.UNIT_AURA, "Listens again with it")
 -- A swing that lands: the Echo's aura change follows within the window.
 local function Swing(swingType, landed)
     now = now + 2
