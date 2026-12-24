@@ -3,7 +3,7 @@
 Development follows [the test-before-version workflow](DEVELOPMENT.md): changes
 are tracked in Git and tested in game before a new release version is assigned.
 
-Version **0.1.38** uses Blizzard-managed aura displays for the main
+Version **0.1.39** uses Blizzard-managed aura displays for the main
 icon and bar when supported by the client. Seal visibility, name, countdown, and
 bar progress update natively, including removal during restricted combat. The
 missing-seal icon/text and combat animation use native layout clipping, without
@@ -107,9 +107,11 @@ AddOns screen, and log into a paladin.
 Open **Options > AddOns > Pally Seal Cooldowns**, click the paladin seal icon
 beside the minimap, or type `/psc` or `/psc settings`. The last two open the
 same settings in a movable window that remembers its place; the AddOns page has
-an **Open movable window** button. Settings are one scrolling page in setup
-order: **Layout**, **Position & size**, **What to show**, **Refresh warning**,
-**No seal active**, and **Style**. While settings are open out of combat, the
+an **Open movable window** button. The window has four tabs: **General**
+(layout, position and size, what to show, and the missing-seal look), **Alerts**,
+**Sound files**, and **Style**. Drag its bottom right corner to resize it, or
+double-click that corner to fit the settings again. The AddOns page shows the
+same sections on one scrolling page. While settings are open out of combat, the
 tracker shows a looping sample seal so changes can be seen without casting.
 Drag the minimap icon to reposition it; its position is saved.
 Changes apply immediately and are saved automatically.
@@ -226,6 +228,8 @@ also stays while a refresh is due.
 The **No seal active** section controls the
 missing-seal state:
 - **Combat alert**: glow and bounce (default), glow only, bounce only, or none.
+
+The **Missing-seal look** section, on the **General** tab, has the rest:
 - **Hide tracker when no seal is active**: shows nothing until a seal is cast.
   Missing-seal sounds still play.
 - **Show missing-seal text**: hides "No active seal" and "CAST A SEAL" without
@@ -245,7 +249,7 @@ glass ping, rising arpeggio, holy shimmer, harp pluck, soft gong, wood block,
 bubble pop, urgent beeps, radiant burst, hammer of light, triple strike, echo
 release, and cat meow. Each bundled sound also comes in a louder version,
 listed as **Loud:** and its name, such as **Loud: Bright bell**. You can also add up
-to 20 sounds of your own, in the **Sounds** section after the alerts. Addons
+to 20 sounds of your own, in the **Sounds** section of the **Sound files** tab. Addons
 cannot browse your files, so copy a `.wav`, `.ogg`, or `.mp3` into
 `_forever_\Interface\MySounds` (outside `AddOns`, so updates leave it alone),
 restart the game (`/reload` does not find new files), and type its file name,

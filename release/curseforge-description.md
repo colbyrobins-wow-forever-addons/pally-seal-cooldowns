@@ -38,16 +38,17 @@ All presets work without extra downloads. Optional **LibSharedMedia-3.0** suppor
 
 Open **Options > AddOns > Pally Seal Cooldowns**, type **`/psc`**, or click the minimap seal icon.
 
-Settings are one scrolling page in setup order, also available in a movable window:
+`/psc` and the minimap icon open a movable, resizable window with **General**, **Alerts**, **Sound files**, and **Style** tabs. The game's Options page shows the same settings on one scrolling page:
 
 - **Layout:** the five layouts.
 - **Position & size:** position lock, size, bar width and height, and where the Essential Cooldowns icon attaches to Blizzard's bar.
 - **What to show:** text, duration bar, Echo emblem or border, swing line, and combat-only visibility.
-- **Refresh warning** and **No seal active:** timing, colors, visuals, and sounds for each alert, with Test buttons.
+- **Missing-seal look:** the placeholder icon, symbol, and text, or hiding the tracker until a seal is cast.
+- **Refresh warning** and **No seal active:** timing, colors, combat alert, and sounds for each alert, with Test buttons.
 - **Unsealed Wrath:** the 3 Echoes screen alert, and the 3 Echoes and unleash sounds.
 - **Sounds:** the audio channel and up to 20 custom sound files and their names.
 - **Saved styles:** save your whole setup (layout, position, alerts, sounds, and look) under a name, up to 20, and switch between them with one click.
-- **Style:** the six presets, fonts, outlines, borders, bar texture, and seal colors for the swing timer bar.
+- **Style**, **Text**, and **Border & bar:** the six presets, fonts, outlines, borders, bar texture, and seal colors for the swing timer bar.
 
 Only the options that apply to the chosen layout are shown. While settings are open out of combat, the tracker loops a sample seal so you can see each change without casting. Every slider has < and > buttons that move it one step and a box where you can type an exact value, and every dropdown has < and > buttons that step through its choices. Changes apply immediately outside combat; native layout/appearance changes made during combat apply afterward. Presets change appearance without altering your timing, sound, position, or visibility settings.
 

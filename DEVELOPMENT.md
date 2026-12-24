@@ -66,6 +66,18 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-24: 0.1.39 release preparation
+
+- The user asked to ship a new version after accepting the changes below in
+  game (individual checks not reported are listed in each entry).
+- Scope since `v0.1.38`: the tabbed, resizable settings window (`b70d557`),
+  and saved styles and the screen alert font fix (`524aa1f`).
+- Updated the TOC, README, `release/changelog-0.1.39.md`,
+  `release/UPLOAD-GUIDE.md`, and `release/curseforge-description.md`. Runtime
+  files match `524aa1f` apart from the TOC version.
+- `scripts/check.ps1` passes in Docker: luacheck (skipped during development),
+  all 13 Lua suites, the Python tests, and the TOC check.
+
 ### 2026-12-24: Screen alert font
 
 - Reported: the alert's font does not match the settings. Found and fixed one
