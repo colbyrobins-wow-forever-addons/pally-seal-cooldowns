@@ -6,6 +6,114 @@ was then. Current process and open work are in `DEVELOPMENT.md`.
 
 ## Development log
 
+### 2026-12-24: Pally Seal Cooldowns 0.1.39 release
+
+- At the user's request, `main` (through `abf62cd`, "Prepare Pally Seal
+  Cooldowns 0.1.39 release") was pushed; its CI run, including luacheck,
+  passed before tag `v0.1.39` was pushed by name. The tag's release workflow
+  passed (check and release jobs), the CurseForge upload printed "Success!",
+  and the GitHub Release has `PallySealCooldowns-v0.1.39-forever.zip` (106
+  files, matching the tagged addon folder). Not yet confirmed on the
+  CurseForge file feed.
+
+### 2026-12-24: 0.1.39 release preparation
+
+- The user asked to ship a new version after accepting the changes below in
+  game (individual checks not reported are listed in each entry).
+- Scope since `v0.1.38`: the tabbed, resizable settings window (`b70d557`),
+  and saved styles and the screen alert font fix (`524aa1f`).
+- Updated the TOC, README, `release/changelog-0.1.39.md`,
+  `release/UPLOAD-GUIDE.md`, and `release/curseforge-description.md`. Runtime
+  files match `524aa1f` apart from the TOC version.
+- `scripts/check.ps1` passes in Docker: luacheck (skipped during development),
+  all 13 Lua suites, the Python tests, and the TOC check.
+
+### 2026-12-24: Screen alert font
+
+- Reported: the alert's font does not match the settings. Found and fixed one
+  cause: changing Font, Outline, or Text shadow with settings open did not
+  refresh the alert's sample, so it kept the old font.
+- The user then confirmed the alert in combat is the wrong one. Suspected, not
+  proven: its text is built at login and kept, so a font from before could
+  survive the reset to the game default (the sample is built later). The alert
+  now sets the default font outright before applying the settings.
+- `/psc status` now lists the chosen font, its file, and the fonts the tracker
+  and alert really have.
+- Local: all Lua suites pass through Lupa (luacheck skipped).
+- In game, 2026-12-24: the user reported the alert font seems to work now. The
+  suspected cause was not confirmed separately. No version change.
+
+### 2026-12-24: Saved styles
+
+- A Saved styles section leads the Style tab (and that part of Blizzard's
+  options page): save the whole setup under a name, then Load, Update, or
+  delete it, with Undo for the last action until settings are reopened. Up to
+  20, account-wide, in `savedStyles`.
+- A style holds every plain setting, so new settings are included on their own.
+  Left out: position lock, minimap button, window place, learned durations,
+  debug log, and the custom sound files. Removing a custom sound renumbers the
+  alerts in saved styles too.
+- The Style tab now stays enabled on the Blizzard Cooldown Manager layout,
+  showing only Saved styles.
+- The SharedMedia note moved from the end of the Style tab to the custom sound
+  help on Sound files, reworded to be about sounds.
+- `Styles.lua` is a new file in the TOC: restart the client, not `/reload`.
+- Local: all Lua suites and the Python tests pass (Lua through Lupa; Docker
+  Desktop was not running, so luacheck was skipped).
+- Tested uncommitted on base `b70d557`. In game, 2026-12-24: the user confirmed
+  save, load, update, delete, and undo, and accepted it. Not individually
+  reported: a style kept after `/reload`, and loading during combat.
+- No version change.
+
+### 2026-12-24: Tabbed, multi-column settings window (experiment)
+
+- The movable window (`/psc`, minimap button) has tabs: General, Alerts,
+  Sound files, Style. Each tab lays its sections side by side in up to two 400 px
+  columns, balanced so the taller column is shortest. The window keeps one
+  size on every tab and layout: the tallest tab in any layout (up to the
+  screen's height), set only when it opens. Clicks, tabs, layout changes,
+  and presets never resize it; a tab that outgrows it scrolls until the
+  window is reopened. Columns rebalance on open, tab or layout change, and presets, not on
+  each click. Tabs with nothing that applies are disabled. Blizzard's
+  embedded options page keeps every section on one scrolling page.
+- Style is split into Style (presets), Text, and Border & bar, and the Echo
+  sounds have their own section, so those tabs fill both columns. Help text
+  no longer says "above" or "below" for settings on other tabs.
+- Review fixes: every tab is measured the same way so switching tabs never
+  resizes the window; switching tabs saves and leaves the box being typed
+  in; a one-column window is wide enough for the tab buttons; only open,
+  tab or layout changes, and presets rebalance the columns (not Reset,
+  Match Blizzard's size, or custom sound edits).
+- The missing-seal look (Show missing-seal text, Missing symbol,
+  Placeholder icon, Hide tracker when no seal is active) moved from No seal
+  active to a new Missing-seal look section after What to show, so the
+  Alerts tab holds only alerts and Show seal icon reveals Placeholder icon
+  on its own tab. The Test help moved from the end of Sounds to the end of
+  the alerts.
+- A resize grip in the window's bottom right corner: dragging resizes it
+  (narrower than two columns drops to one, live; shorter scrolls), and the
+  size is saved with the position in `settingsWindow` (`width`, `height`)
+  and replaces the automatic fit. Double-click the grip to fit the settings
+  again; sizing starts only on a drag, since starting it on mouse down made
+  each double-click land on a different size in game. Blizzard's options
+  page has no grip.
+- Second review's fixes: the window opens with two columns only where it
+  clears the tracker's default place (screens at least 1908 UI px wide);
+  smaller screens open with one, and dragging the grip wider gives two. It
+  first opens 20 px from the right edge (was 60) so 1920 px screens keep
+  two. A resize up to 20 px too narrow keeps both columns and widens back to
+  fit them, and sizes are saved in whole pixels. Closing the window mid-resize ends the resize and
+  saves the size.
+- Simulated window: 824 x 617 px in every layout, or 824 x 679 px with
+  the Unsealed Wrath screen alert on (Alerts is then tallest).
+- Local: all Lua suites pass through Lupa (Docker Desktop was not running,
+  so luacheck was skipped); `git diff --check` clean. Tested
+  uncommitted on base `e43d87b`.
+- In game: the user tested the build and accepted it on 2026-12-24. Individual
+  checks were not reported (resizing, Escape during a resize, dropdowns and
+  edit boxes in the second column, embedded page).
+- No version change.
+
 ### 2026-12-23: Pally Seal Cooldowns 0.1.38 release
 
 - At the user's request, `main` (through `8b6d095`, "Prepare Pally Seal
