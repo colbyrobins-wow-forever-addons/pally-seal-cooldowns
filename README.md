@@ -417,3 +417,8 @@ API reference:
 Released under the [MIT License](LICENSE). The native seal rank data is
 adapted from talentsforever.com under CC BY 4.0; see
 [NOTICE.md](PallySealCooldowns/NOTICE.md).
+
+## Support
+
+This addon is free. If you enjoy it and want to say thanks, you can
+[buy me a coffee](https://buymeacoffee.com/colbyrobins).
