@@ -1,9 +1,19 @@
 local _, addon = ...
 local margin = 64
 local methods = {}
+-- The small bar's Cooldown Manager art, as on the settings preview.
+local barAtlas, barBackAtlas = "UI-HUD-CoolDownManager-Bar", "UI-HUD-CoolDownManager-Bar-BG"
+
+local function HasAtlas(name)
+    return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name)
+end
 
 local function CreateWidgets(parent)
     local view = {frame = parent}
+    -- The Large icon's dark backing, as on the settings preview.
+    view.backing = parent:CreateTexture(nil, "BACKGROUND")
+    view.backing:SetAllPoints(parent)
+    view.backing:SetColorTexture(0.03, 0.03, 0.04, 0.95)
     view.icon = parent:CreateTexture(nil, "ARTWORK")
     view.cooldown = CreateFrame("Cooldown", nil, parent, "CooldownFrameTemplate")
     view.cooldown:SetDrawEdge(false)
@@ -12,8 +22,6 @@ local function CreateWidgets(parent)
     view.cooldown:SetReverse(true)
     view.bar = CreateFrame("StatusBar", nil, parent)
     view.back = view.bar:CreateTexture(nil, "BACKGROUND")
-    view.back:SetAllPoints(view.bar)
-    view.back:SetColorTexture(0.06, 0.07, 0.09, 0.95)
     view.overlay = CreateFrame("Frame", nil, parent)
     view.overlay:SetAllPoints(parent)
     view.overlay:SetFrameLevel(view.cooldown:GetFrameLevel() + 1)
@@ -33,13 +41,13 @@ local function CreateWidgets(parent)
     else
         view.border:SetTexture("Interface\\Buttons\\UI-Quickslot2")
     end
-    -- Essential-matching style crops the icon with Blizzard's own mask.
+    -- Every layout crops the icon with Blizzard's own mask, as the preview does.
     if parent.CreateMaskTexture and C_Texture and C_Texture.GetAtlasInfo
         and C_Texture.GetAtlasInfo("UI-HUD-CoolDownManager-Mask") then
         view.mask = parent:CreateMaskTexture()
         view.mask:SetAllPoints(view.icon)
         view.mask:SetAtlas("UI-HUD-CoolDownManager-Mask")
-        view.masked = false
+        view.icon:AddMaskTexture(view.mask)
     end
     view.swing = addon.CreateSwingArt(parent, view.bar)
     view.echoBase = addon.CreateEchoBase(parent)
@@ -110,7 +118,26 @@ end
 
 local function FillTexture(db)
     return (db.displayStyle == "swing" and addon.SwingFill(db))
-        or addon.MediaPath("statusbar", db.statusbar) or "Interface\\TargetingFrame\\UI-StatusBar"
+        or addon.MediaPath("statusbar", db.statusbar)
+        or (db.displayStyle == "bar" and HasAtlas(barAtlas) and barAtlas)
+        or "Interface\\TargetingFrame\\UI-StatusBar"
+end
+
+-- The bar's background: on the small bar, Blizzard's art with its metal outline,
+-- which reaches past the bar; elsewhere a plain dark fill.
+local function StyleBarBack(view, db, missing)
+    local back = view.back
+    back:ClearAllPoints()
+    if db.displayStyle == "bar" and HasAtlas(barBackAtlas) then
+        back:SetAtlas(barBackAtlas)
+        back:SetPoint("TOPLEFT", view.bar, "TOPLEFT", -2, 2)
+        back:SetPoint("BOTTOMRIGHT", view.bar, "BOTTOMRIGHT", 4, -7)
+        back:SetVertexColor(1, missing and 0.45 or 1, missing and 0.35 or 1)
+    else
+        back:SetAllPoints(view.bar)
+        back:SetColorTexture(0.06, 0.07, 0.09, 0.95)
+        back:SetVertexColor(1, 1, 1)
+    end
 end
 
 -- colored: each seal's own fill shows in place of this bar's; see StyleSealFills.
@@ -127,8 +154,12 @@ local function Style(view, db, missing, iconSize, colored)
     if swing then view.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else view.icon:SetTexCoord(0, 1, 0, 1) end
     view.cooldown:SetAlpha(swing and 0 or 1)
     view.back:SetAlpha(swing and 0 or 1)
-    view.name:SetFontObject(swing and "GameFontHighlightSmall" or "GameFontNormalSmall")
+    view.backing:SetShown(db.displayStyle == "icon")
+    view.name:SetFontObject((swing or db.displayStyle == "bar") and "GameFontHighlightSmall"
+        or "GameFontNormalSmall")
     if swing then addon.MatchSwingFont(view.name, "label") end
+    if swing or db.displayStyle == "bar" then view.name:SetTextColor(1, 1, 1)
+    else view.name:SetTextColor(1, 0.82, 0.5) end
     view.name:SetWordWrap(not swing)
     -- ApplyFont treats the current font as the game default, so reset every
     -- styled text first; otherwise a previous font, outline, or size sticks.
@@ -180,12 +211,8 @@ local function Style(view, db, missing, iconSize, colored)
     -- Alpha, not Hide: the native button drives the bound bar's updates.
     view.bar:SetAlpha((db.displayStyle == "bar" or swing or addon.ShowsPart(db, "showIconBar")) and 1 or 0)
     addon.StyleCooldownSwipe(view.cooldown, db)
-    local masked = db.displayStyle == "essential"
-    if view.mask and view.masked ~= masked then
-        if masked then view.icon:AddMaskTexture(view.mask)
-        else view.icon:RemoveMaskTexture(view.mask) end
-        view.masked = masked
-    end
+    local essential = db.displayStyle == "essential"
+    StyleBarBack(view, db, missing)
     view.bar:SetStatusBarTexture(FillTexture(db))
     local red, green, blue = addon.ActiveBarRGB(db)
     view.bar:SetStatusBarColor(red, green, blue, colored and not missing and 0 or 1)
@@ -209,7 +236,7 @@ local function Style(view, db, missing, iconSize, colored)
     addon.ApplyFont(view.status, db, 0)
     view.border:ClearAllPoints()
     -- Blizzard's Essential icon draws its swipe over the overlay art.
-    view.border:SetParent(masked and view.frame or view.overlay)
+    view.border:SetParent(essential and view.frame or view.overlay)
     local outsetX, outsetY = addon.IconOverlayOutsets(db, iconSize)
     view.border:SetPoint("TOPLEFT", view.icon, "TOPLEFT", -outsetX, outsetY)
     view.border:SetPoint("BOTTOMRIGHT", view.icon, "BOTTOMRIGHT", outsetX, -outsetY)
@@ -376,7 +403,9 @@ function addon.CreateNativeDisplay(root, db, message)
         })
         native.clip = CreateFrame("Frame", nil, native.stage, "DisableUntrustedLayoutScriptsTemplate")
         native.clip:SetClipsChildren(true)
-        native.clip:SetPoint("TOPLEFT", native.presence, "TOPRIGHT", -1, 0)
+        -- Open above the tracker too: the icon border, alert glow, and an emblem
+        -- above the bar all reach past its top. Only the width shuts the clip.
+        native.clip:SetPoint("TOPLEFT", native.presence, "TOPRIGHT", -1, margin)
         native.clip:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", margin, -55)
         local missingFrame = CreateFrame("Frame", nil, native.clip, "DisableUntrustedLayoutScriptsTemplate")
         missingFrame:SetPoint("TOPLEFT", root, "TOPLEFT")

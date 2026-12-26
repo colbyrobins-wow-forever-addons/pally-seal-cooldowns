@@ -56,6 +56,7 @@ function addon.IconOverlayOutsets(db, iconSize)
     if db.displayStyle == "essential" then
         return math.floor(9 * iconSize / 50 + 0.5), math.floor(8 * iconSize / 50 + 0.5)
     end
+    if db.displayStyle == "bar" then return 6, 5 end
     return math.floor(8 * iconSize / 52 + 0.5), math.floor(7 * iconSize / 52 + 0.5)
 end
 

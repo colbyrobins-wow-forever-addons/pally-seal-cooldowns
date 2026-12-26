@@ -35,7 +35,7 @@ need for refreshing a seal.
 
 The display uses a compact 52-pixel cooldown-manager-style icon with native
 rounded mask and metallic border when available, a radial duration swipe,
-centered countdown, and a thin duration bar. The border and timer turn the
+centered countdown, and a thin duration bar. The timer turns the
 warning color (red by default) at the refresh threshold. The seal name and
 status appear beneath the icon.
 In combat, a confirmed missing or expired seal makes the icon glow and bounce
@@ -342,7 +342,7 @@ after combat ends.
 - `/psc reset`: reset position, size, and the current layout's size and placement.
 - `/psc status`: report the client version, build, interface, and aura API.
 
-The display turns the warning color when a seal needs refreshing and shows **CAST A SEAL**
+The timer turns the warning color when a seal needs refreshing, and the display shows **CAST A SEAL**
 when none is found. Recasting or switching seals starts a new cast estimate;
 readable buff data corrects the timer both in and out of combat.
 Base spell IDs resolve localized names for Righteousness, Command, Justice,

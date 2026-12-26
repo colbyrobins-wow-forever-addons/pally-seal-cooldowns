@@ -66,6 +66,35 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-26: Small bar matches the settings preview
+
+- A player reported the small icon bar losing its texture and metal outline
+  when settings close. The preview used Blizzard's Cooldown Manager bar art;
+  the native display never did. The native small bar now has the same fill,
+  outline, rounded icon corners, icon border margins, and white seal name.
+- `scripts/check.sh` passes, including luacheck; the new native display checks
+  fail without the fix. Pushed to a branch for testing at the user's request.
+- The user tested the small bar fix in game and asked for the same check on
+  the other layouts, then chose to fix everything it found:
+  - Essential: the sample's icon border stayed on screen after settings closed,
+    red if they closed during its red part. It is now hidden with the sample.
+  - Large icon: the native icon has the sample's rounded corners, dark backing,
+    and name color. The swing bar's seal icon has rounded corners too.
+  - The sample no longer colors the border and bar at the refresh warning, shows
+    whole seconds under 10 (tenths stay on the swing bar), draws the thin bar's
+    dark track, and puts custom borders around the icon, as the native display
+    does. The fallback tracker keeps its warning colors and tenths.
+- The user then saw black lines above the small bar in game with no seal
+  active. The clip around the missing-seal display ended at the tracker's top,
+  cutting off the icon border, the alert glow, and an Echo emblem above the bar
+  (its last 3 px stayed as dark slivers). The clip now opens 64 px above.
+  The user confirmed in game that this fixed the lines.
+- `tests/preview_match_test.lua` draws both on every layout and compares them,
+  so a later change to only one fails.
+- In game, not individually reported: each layout against its preview with and without a seal, in
+  and out of combat; closing settings on Essential while the sample is red; and
+  Solid and Tooltip borders.
+
 ### 2026-12-24: Carried forward from 0.1.39
 
 - Published `v0.1.39` by tag (history entry "Pally Seal Cooldowns 0.1.39
