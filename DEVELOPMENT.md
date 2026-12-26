@@ -88,10 +88,10 @@ status. Entries from shipped releases are in `docs/development-history.md`.
   active. The clip around the missing-seal display ended at the tracker's top,
   cutting off the icon border, the alert glow, and an Echo emblem above the bar
   (its last 3 px stayed as dark slivers). The clip now opens 64 px above.
-  Cause read from the geometry; confirm in game.
+  The user confirmed in game that this fixed the lines.
 - `tests/preview_match_test.lua` draws both on every layout and compares them,
   so a later change to only one fails.
-- In game, pending: each layout against its preview with and without a seal, in
+- In game, not individually reported: each layout against its preview with and without a seal, in
   and out of combat; closing settings on Essential while the sample is red; and
   Solid and Tooltip borders.
 
