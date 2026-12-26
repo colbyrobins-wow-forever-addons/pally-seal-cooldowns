@@ -403,7 +403,9 @@ function addon.CreateNativeDisplay(root, db, message)
         })
         native.clip = CreateFrame("Frame", nil, native.stage, "DisableUntrustedLayoutScriptsTemplate")
         native.clip:SetClipsChildren(true)
-        native.clip:SetPoint("TOPLEFT", native.presence, "TOPRIGHT", -1, 0)
+        -- Open above the tracker too: the icon border, alert glow, and an emblem
+        -- above the bar all reach past its top. Only the width shuts the clip.
+        native.clip:SetPoint("TOPLEFT", native.presence, "TOPRIGHT", -1, margin)
         native.clip:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", margin, -55)
         local missingFrame = CreateFrame("Frame", nil, native.clip, "DisableUntrustedLayoutScriptsTemplate")
         missingFrame:SetPoint("TOPLEFT", root, "TOPLEFT")

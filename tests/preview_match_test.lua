@@ -184,4 +184,28 @@ end
 for _, style in ipairs({"icon", "bar", "essential", "swing"}) do
     for _, border in ipairs({"default", "solid", "tooltip", "none"}) do Check(style, border) end
 end
+
+-- Without a seal the display is drawn inside a clip, which must not cut off what
+-- reaches above the tracker: leftover slivers of an emblem looked like black lines.
+local clipTop = native.clip.points[1]
+assert(clipTop[2] == native.presence and clipTop[3] == "TOPRIGHT" and clipTop[4] == -1,
+    "An active seal still shuts the missing-seal clip")
+db.echoEmblem, db.echoPosition, db.border = "circles", "above", "default"
+for _, style in ipairs({"bar", "swing"}) do
+    for _, height in ipairs({15, 30, 60}) do
+        db.displayStyle, db.swingHeight = style, height
+        apply()
+        local box = assert(addon.EchoLayout(db))
+        -- The tallest emblem reaches 16 above its center at scale 1.
+        assert(Visible(native.missing.echoBase) and box.y + 16 * box.scale <= clipTop[5],
+            style .. ": the emblem above the bar is cut off without a seal")
+    end
+end
+for _, style in ipairs({"icon", "bar", "essential"}) do
+    db.displayStyle = style
+    apply()
+    assert(native.missing.border.points[1][5] <= clipTop[5], style .. ": the icon border is cut off without a seal")
+end
+-- The glow, raised by the bounce.
+assert(20 + 8 <= clipTop[5], "The missing-seal alert is cut off")
 io.write("Preview match tests passed.\n")

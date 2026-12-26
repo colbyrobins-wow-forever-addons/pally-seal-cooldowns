@@ -84,6 +84,11 @@ status. Entries from shipped releases are in `docs/development-history.md`.
     whole seconds under 10 (tenths stay on the swing bar), draws the thin bar's
     dark track, and puts custom borders around the icon, as the native display
     does. The fallback tracker keeps its warning colors and tenths.
+- The user then saw black lines above the small bar in game with no seal
+  active. The clip around the missing-seal display ended at the tracker's top,
+  cutting off the icon border, the alert glow, and an Echo emblem above the bar
+  (its last 3 px stayed as dark slivers). The clip now opens 64 px above.
+  Cause read from the geometry; confirm in game.
 - `tests/preview_match_test.lua` draws both on every layout and compares them,
   so a later change to only one fails.
 - In game, pending: each layout against its preview with and without a seal, in
