@@ -72,8 +72,8 @@ status. Entries from shipped releases are in `docs/development-history.md`.
   after settings close, for example after choosing a style. It only ended on its
   3 second timer; closing settings now ends it at once. The real alert at 3
   Echoes has its own frame and is not touched.
-- In game, pending: choosing a style and closing settings right away, and the
-  real alert at 3 Echoes afterwards.
+- The user tested the fix in game and confirmed it works. Not individually
+  reported: the real alert at 3 Echoes afterwards.
 
 ### 2026-12-26: Reset this layout
 
