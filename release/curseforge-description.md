@@ -98,3 +98,8 @@ Forever is a beta client and future builds may need addon updates. Report proble
 ## Data attribution
 
 Native seal rank data is adapted from talentsforever.com under CC BY 4.0. The addon includes `NOTICE.md` with source, license, and modification details.
+
+## Support
+
+This addon is free. If you enjoy it and want to say thanks, you can
+[buy me a coffee](https://buymeacoffee.com/colbyrobins).
