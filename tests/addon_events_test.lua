@@ -983,7 +983,13 @@ SlashCmdList.PALLYSEALCOOLDOWNS("style blizzard")
 assert(previewStates[#previewStates] == false, "No sample when Blizzard's Cooldown Manager shows the seal")
 SlashCmdList.PALLYSEALCOOLDOWNS("style icon")
 assert(previewStates[#previewStates] == true)
+local hideAlertSample, alertSampleHides = addon.HideEchoAlertSample, 0
+addon.HideEchoAlertSample = function() alertSampleHides = alertSampleHides + 1 return hideAlertSample() end
+addon.SetSettingsPreview(true)
+assert(alertSampleHides == 0, "Open settings keep the screen alert's sample")
 addon.SetSettingsPreview(false)
+assert(alertSampleHides == 1, "Closing settings ends the screen alert's sample")
+addon.HideEchoAlertSample = hideAlertSample
 assert(previewStates[#previewStates] == false, "Closing settings restores the native widgets")
 scripts.OnUpdate(widget, 0.5)
 assert(not trackerShown, "Closing settings restores the hidden tracker")

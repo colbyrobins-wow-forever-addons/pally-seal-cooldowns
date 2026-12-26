@@ -66,6 +66,15 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-26: Screen alert sample ends with settings
+
+- The user reported the screen alert's sample staying up for a couple of seconds
+  after settings close, for example after choosing a style. It only ended on its
+  3 second timer; closing settings now ends it at once. The real alert at 3
+  Echoes has its own frame and is not touched.
+- The user tested the fix in game and confirmed it works. Not individually
+  reported: the real alert at 3 Echoes afterwards.
+
 ### 2026-12-26: Reset this layout
 
 - **Reset this layout**, under the layout choice, resets the current layout's
