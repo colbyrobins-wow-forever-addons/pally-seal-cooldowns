@@ -74,10 +74,21 @@ status. Entries from shipped releases are in `docs/development-history.md`.
   outline, rounded icon corners, icon border margins, and white seal name.
 - `scripts/check.sh` passes, including luacheck; the new native display checks
   fail without the fix. Pushed to a branch for testing at the user's request.
-- In game, pending: the small bar with and without a seal against the preview,
-  in and out of combat, a chosen bar texture, and switching layouts.
-- Known, not changed: a custom icon border surrounds the whole small bar on
-  the preview but only the icon on the native display.
+- The user tested the small bar fix in game and asked for the same check on
+  the other layouts, then chose to fix everything it found:
+  - Essential: the sample's icon border stayed on screen after settings closed,
+    red if they closed during its red part. It is now hidden with the sample.
+  - Large icon: the native icon has the sample's rounded corners, dark backing,
+    and name color. The swing bar's seal icon has rounded corners too.
+  - The sample no longer colors the border and bar at the refresh warning, shows
+    whole seconds under 10 (tenths stay on the swing bar), draws the thin bar's
+    dark track, and puts custom borders around the icon, as the native display
+    does. The fallback tracker keeps its warning colors and tenths.
+- `tests/preview_match_test.lua` draws both on every layout and compares them,
+  so a later change to only one fails.
+- In game, pending: each layout against its preview with and without a seal, in
+  and out of combat; closing settings on Essential while the sample is red; and
+  Solid and Tooltip borders.
 
 ### 2026-12-24: Carried forward from 0.1.39
 

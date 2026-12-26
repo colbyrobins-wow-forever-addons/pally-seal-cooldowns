@@ -10,6 +10,10 @@ end
 
 local function CreateWidgets(parent)
     local view = {frame = parent}
+    -- The Large icon's dark backing, as on the settings preview.
+    view.backing = parent:CreateTexture(nil, "BACKGROUND")
+    view.backing:SetAllPoints(parent)
+    view.backing:SetColorTexture(0.03, 0.03, 0.04, 0.95)
     view.icon = parent:CreateTexture(nil, "ARTWORK")
     view.cooldown = CreateFrame("Cooldown", nil, parent, "CooldownFrameTemplate")
     view.cooldown:SetDrawEdge(false)
@@ -37,13 +41,13 @@ local function CreateWidgets(parent)
     else
         view.border:SetTexture("Interface\\Buttons\\UI-Quickslot2")
     end
-    -- The Essential and small bar layouts crop the icon with Blizzard's own mask.
+    -- Every layout crops the icon with Blizzard's own mask, as the preview does.
     if parent.CreateMaskTexture and C_Texture and C_Texture.GetAtlasInfo
         and C_Texture.GetAtlasInfo("UI-HUD-CoolDownManager-Mask") then
         view.mask = parent:CreateMaskTexture()
         view.mask:SetAllPoints(view.icon)
         view.mask:SetAtlas("UI-HUD-CoolDownManager-Mask")
-        view.masked = false
+        view.icon:AddMaskTexture(view.mask)
     end
     view.swing = addon.CreateSwingArt(parent, view.bar)
     view.echoBase = addon.CreateEchoBase(parent)
@@ -150,9 +154,12 @@ local function Style(view, db, missing, iconSize, colored)
     if swing then view.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) else view.icon:SetTexCoord(0, 1, 0, 1) end
     view.cooldown:SetAlpha(swing and 0 or 1)
     view.back:SetAlpha(swing and 0 or 1)
+    view.backing:SetShown(db.displayStyle == "icon")
     view.name:SetFontObject((swing or db.displayStyle == "bar") and "GameFontHighlightSmall"
         or "GameFontNormalSmall")
     if swing then addon.MatchSwingFont(view.name, "label") end
+    if swing or db.displayStyle == "bar" then view.name:SetTextColor(1, 1, 1)
+    else view.name:SetTextColor(1, 0.82, 0.5) end
     view.name:SetWordWrap(not swing)
     -- ApplyFont treats the current font as the game default, so reset every
     -- styled text first; otherwise a previous font, outline, or size sticks.
@@ -205,12 +212,6 @@ local function Style(view, db, missing, iconSize, colored)
     view.bar:SetAlpha((db.displayStyle == "bar" or swing or addon.ShowsPart(db, "showIconBar")) and 1 or 0)
     addon.StyleCooldownSwipe(view.cooldown, db)
     local essential = db.displayStyle == "essential"
-    local masked = essential or db.displayStyle == "bar"
-    if view.mask and view.masked ~= masked then
-        if masked then view.icon:AddMaskTexture(view.mask)
-        else view.icon:RemoveMaskTexture(view.mask) end
-        view.masked = masked
-    end
     StyleBarBack(view, db, missing)
     view.bar:SetStatusBarTexture(FillTexture(db))
     local red, green, blue = addon.ActiveBarRGB(db)

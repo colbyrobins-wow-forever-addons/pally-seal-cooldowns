@@ -107,8 +107,9 @@ overlay:SetAllPoints()
 overlay:SetFrameLevel(10)
 local border = overlay:CreateTexture(nil, "OVERLAY")
 local customBorder = CreateFrame("Frame", nil, overlay, "BackdropTemplate")
-customBorder:SetPoint("TOPLEFT", frame, "TOPLEFT", -2, 2)
-customBorder:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 2, -2)
+-- Around the icon, as on the native display.
+customBorder:SetPoint("TOPLEFT", icon, "TOPLEFT", -2, 2)
+customBorder:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 2, -2)
 customBorder:EnableMouse(false)
 if HasAtlas("UI-HUD-CoolDownManager-IconOverlay") then
     border:SetAtlas("UI-HUD-CoolDownManager-IconOverlay")
@@ -138,13 +139,6 @@ bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
 local barBackground = bar:CreateTexture(nil, "BACKGROUND")
 local nativeBar = HasAtlas("UI-HUD-CoolDownManager-Bar")
 local nativeBarBackground = HasAtlas("UI-HUD-CoolDownManager-Bar-BG")
-if nativeBarBackground then
-    barBackground:SetAtlas("UI-HUD-CoolDownManager-Bar-BG")
-else
-    barBackground:SetColorTexture(0.06, 0.07, 0.09, 0.95)
-end
-barBackground:SetPoint("TOPLEFT", bar, "TOPLEFT", -2, 2)
-barBackground:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 4, -7)
 local cooldown = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate")
 cooldown:SetAllPoints(icon)
 cooldown:SetFrameLevel(5)
@@ -183,6 +177,15 @@ ApplyLayout = function()
     timer:ClearAllPoints()
     status:ClearAllPoints()
     bar:ClearAllPoints()
+    barBackground:ClearAllPoints()
+    if db.displayStyle == "bar" and nativeBarBackground then
+        barBackground:SetAtlas("UI-HUD-CoolDownManager-Bar-BG")
+        barBackground:SetPoint("TOPLEFT", bar, "TOPLEFT", -2, 2)
+        barBackground:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 4, -7)
+    else
+        barBackground:SetColorTexture(0.06, 0.07, 0.09, 0.95)
+        barBackground:SetAllPoints(bar)
+    end
     border:ClearAllPoints()
     glow:ClearAllPoints()
     -- Blizzard's Essential icon draws its swipe over the overlay art.
@@ -263,7 +266,7 @@ ApplyLayout = function()
         local frameSize = essential and iconSize or 56
         frame:SetSize(frameSize, frameSize)
         background:SetShown(not essential)
-        barBackground:Hide()
+        barBackground:Show()
         bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
         icon:SetSize(iconSize, iconSize)
         icon:SetPoint("CENTER", frame, "CENTER")
@@ -340,8 +343,11 @@ local function SetVisualState(state)
     swingArt.pip:SetShown(db.displayStyle == "swing" and addon.HasSwingAtlas()
         and state ~= "missing" and state ~= "restricted")
     icon:SetDesaturated(state == "missing" or state == "restricted")
-    border:SetVertexColor(addon.BorderRGB(db, warning))
-    customBorder:SetBackdropBorderColor(addon.BorderRGB(db, warning))
+    -- The native display can color only its text at the refresh warning, so the
+    -- sample does the same; the fallback tracker colors the border and bar too.
+    local tinted = warning and not (state == "refresh" and previewing and nativeDisplay)
+    border:SetVertexColor(addon.BorderRGB(db, tinted))
+    customBorder:SetBackdropBorderColor(addon.BorderRGB(db, tinted))
     if warning then
         if state == "missing" then timer:SetTextColor(addon.MissingSymbolRGB(db))
         else timer:SetTextColor(addon.WarningRGB(db)) end
@@ -356,7 +362,9 @@ local function SetVisualState(state)
     title:SetShown(db.displayStyle == "swing" or (addon.ShowsPart(db, "showSealName") and missingText
         and (state == "missing" or state == "restricted" or not addon.EchoReplacesName(db))))
     status:SetShown(addon.ShowsPart(db, "showStatusText") and missingText)
-    barBackground:SetVertexColor(1, warning and 0.45 or 1, warning and 0.35 or 1)
+    -- Only the small bar's metal outline takes the warning tint.
+    local barTinted = tinted and db.displayStyle == "bar"
+    barBackground:SetVertexColor(1, barTinted and 0.45 or 1, barTinted and 0.35 or 1)
 end
 frame:SetScript("OnDragStart", function(self)
     if not db.locked and not snapped and not addon.AlertsOnly(db) then self:StartMoving() end
@@ -398,7 +406,8 @@ local function UpdateSoundAlerts(state)
 end
 
 HideLegacyDisplay = function()
-    for _, region in ipairs({background, icon, overlay, bar, cooldown, swingArt.back, swingArt.frame}) do
+    -- The Essential layout moves the border out of the overlay, so hide it too.
+    for _, region in ipairs({background, icon, overlay, border, bar, cooldown, swingArt.back, swingArt.frame}) do
         region:Hide()
     end
     for _, group in ipairs({swingArt.edges, swingArt.corners}) do
@@ -579,14 +588,16 @@ local function Render()
         -- A seal's own color stays through the warning, as on the native bar.
         local seal = addon.SealGroupForName(aura.name)
         addon.ColorSealFill(bar, db, seal)
-        if state == "refresh" and not addon.SealBarRGB(db, seal) then
+        local sample = previewing and nativeDisplay
+        if state == "refresh" and not sample and not addon.SealBarRGB(db, seal) then
             bar:SetStatusBarColor(addon.WarningRGB(db))
         end
         if db.counterMode == "refresh" and state == "active" then
             timer:SetText("")
         else
-            -- The swing timer bar always shows tenths, like the swing timer.
-            timer:SetText((remaining < 10 or db.displayStyle == "swing") and string.format("%.1f", remaining)
+            -- The swing timer bar always shows tenths, like the swing timer. On
+            -- other layouts only the fallback does; the native countdown does not.
+            timer:SetText((remaining < 10 and not sample or db.displayStyle == "swing") and string.format("%.1f", remaining)
                 or tostring(math.ceil(remaining)))
         end
         if state == "refresh" then

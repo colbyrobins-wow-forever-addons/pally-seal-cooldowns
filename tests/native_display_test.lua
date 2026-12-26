@@ -253,7 +253,7 @@ assert(display:Apply(db) and display.present.bar.fill == "Interface\\TargetingFr
 C_Texture.GetAtlasInfo = barAtlasInfo
 assert(display:Apply(db) and display.present.back.atlas)
 db.displayStyle = "icon"
-assert(display:Apply(db) and display.present.icon.masks == 0 and not display.present.back.atlas
+assert(display:Apply(db) and display.present.icon.masks == 1 and display.present.backing.shown and not display.present.back.atlas
     and display.missing.back.vertexColor[2] == 1
     and display.present.bar.fill == "Interface\\TargetingFrame\\UI-StatusBar", "Other layouts drop the small bar's art")
 assert(display:Apply(db) and display.present.frame.width == 56 and display.present.icon.width == 52)

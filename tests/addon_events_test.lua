@@ -946,7 +946,7 @@ assert(cooldownStart == 5000 and cooldownDuration == 30 and cooldownShown, "The 
 assert(counterText == "30" and smallTexts["Seal 20154"] and smallTexts.SAMPLE, "The sample is labeled")
 now = 5026
 scripts.OnUpdate(widget, 0.5)
-assert(counterText == "4.0" and smallTexts["REFRESH SEAL"], "The sample reaches the refresh warning")
+assert(counterText == "4" and smallTexts["REFRESH SEAL"], "The sample reaches the refresh warning")
 assert(soundCount == previewSounds, "The sample never plays sounds")
 now = 5031
 scripts.OnUpdate(widget, 0.5)
