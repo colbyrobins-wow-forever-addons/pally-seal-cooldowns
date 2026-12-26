@@ -41,7 +41,7 @@ Open **Options > AddOns > Pally Seal Cooldowns**, type **`/psc`**, or click the 
 
 `/psc` and the minimap icon open a movable, resizable window with **General**, **Alerts**, **Sound files**, and **Style** tabs. The game's Options page shows the same settings on one scrolling page:
 
-- **Layout:** the five layouts.
+- **Layout:** the five layouts and The Creator's layout, with **Reset this layout** to put one back to its defaults.
 - **Position & size:** position lock, size, bar width and height, and where the Essential Cooldowns icon attaches to Blizzard's bar.
 - **What to show:** text, duration bar, Echo emblem or border, swing line, and combat-only visibility.
 - **Missing-seal look:** the placeholder icon, symbol, and text, or hiding the tracker until a seal is cast.

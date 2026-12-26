@@ -66,6 +66,16 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-25: 0.1.40 release preparation
+
+- The user accepted The Creator's layout and asked to commit it and publish a
+  new release (individual checks not reported are listed in each entry).
+- Scope since `v0.1.39`: the display and preview fixes, **Reset this layout**,
+  the screen alert sample fix, and The Creator's layout (`de3c239`).
+- Updated the TOC, README, CurseForge description, `release/changelog-0.1.40.md`, and
+  `release/UPLOAD-GUIDE.md`. Runtime files match `de3c239` apart from the TOC
+  version.
+
 ### 2026-12-25: The Creator's layout
 
 - The **Layout** menu offers **The Creator's layout**: the swing timer bar with the
