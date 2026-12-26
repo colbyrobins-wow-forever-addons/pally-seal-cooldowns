@@ -66,6 +66,16 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-26: Reset this layout
+
+- **Reset this layout**, under the layout choice, resets the current layout's
+  position, size, look, and display options in one click, with an Undo. Alerts,
+  sounds, and saved styles stay. Other layouts' own settings stay too, but the
+  settings all layouts share change everywhere, as the tooltip says.
+- `scripts/check.sh` passes, including luacheck. Pushed to a branch for testing.
+- In game, pending: the reset and Undo on each layout, in and out of combat, the
+  tooltip, and the button's place under the layout choice.
+
 ### 2026-12-26: Small bar matches the settings preview
 
 - A player reported the small icon bar losing its texture and metal outline

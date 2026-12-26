@@ -60,7 +60,7 @@ function addon.NormalizeStyles(db)
     db.savedStyles = kept
 end
 
--- Puts back what the last save, load, or delete replaced; nil when nothing can be.
+-- Puts back what the last save, load, delete, or layout reset replaced; nil when nothing can be.
 local undo
 
 function addon.CanUndoStyle() return undo ~= nil end
@@ -102,6 +102,53 @@ function addon.LoadStyle(db, index)
     Restore(db, style.settings)
     undo = function() Restore(db, before) end
     return style.name
+end
+
+-- The display options the current layout offers, by saved setting. Alerts,
+-- sounds, and options only other layouts use are left out.
+local function DisplayKeys(db)
+    local layout = db.displayStyle
+    local swing, icon = layout == "swing", layout == "icon" or layout == "essential"
+    local keys = {"counterMode", "hideOutOfCombat", "echoPulse", "echoTimer", "barCountdown",
+        "showMissingText", "missingSymbol", "missingIcon", "hideWhenMissing",
+        addon.PartKey(db, "showStatusText")}
+    local function Add(...)
+        for _, key in ipairs({...}) do keys[#keys + 1] = key end
+    end
+    if not swing then Add(addon.PartKey(db, "showSealName")) end
+    if icon then
+        Add(addon.PartKey(db, "showIconBar"), "echoBorder")
+    else
+        Add("echoEmblem", "echoPosition", "echoSealBox")
+    end
+    if swing then
+        Add("swingSealName", "swingIcon", "swingLine", "swingSealColors")
+        for _, seal in ipairs(addon.SealGroups) do Add(seal.colorKey) end
+    end
+    return keys
+end
+
+-- Puts the current layout's position, size, look, and display options back to
+-- their defaults. Undo brings back only what this changed, so alerts set up
+-- since then stay. Returns whether anything changed; if not, an earlier undo is
+-- kept.
+function addon.ResetDisplay(db)
+    if addon.AlertsOnly(db) then return false end
+    local before = Capture(db)
+    for _, key in ipairs(DisplayKeys(db)) do db[key] = nil end
+    addon.NormalizeSettings(db)
+    addon.ResetLayout(db)
+    -- Last, since the swing bar's Default also sets its countdown and symbol.
+    addon.ApplyPreset(db, "default")
+    local changed = {}
+    for key, value in pairs(before) do
+        if db[key] ~= value then changed[key] = value end
+    end
+    if next(changed) == nil then return false end
+    undo = function()
+        for key, value in pairs(changed) do db[key] = value end
+    end
+    return true
 end
 
 function addon.DeleteStyle(db, index)

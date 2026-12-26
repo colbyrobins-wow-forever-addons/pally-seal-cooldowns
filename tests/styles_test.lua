@@ -92,4 +92,62 @@ assert(addon.SaveStyle(full, "style 3"), "A full list can still be updated")
 local damaged = Fresh({savedStyles = {"bad", {name = "No settings"}, {settings = {}}, {name = "Good", settings = {}}}})
 assert(#damaged.savedStyles == 1 and damaged.savedStyles[1].name == "Good")
 assert(#Fresh({savedStyles = "bad"}).savedStyles == 0)
+
+-- Resetting a layout restores everything it shows and nothing else.
+local function Changed(layout)
+    return Fresh({displayStyle = layout, x = 50, y = 60, scale = 1.5, font = "arial", border = "solid",
+        borderColor = "pink", barCountdown = true, counterMode = "refresh", hideOutOfCombat = true,
+        showSealName = false, showStatusText = false, showIconBar = false, cdmShowBar = true, cdmShowName = true,
+        cdmShowStatus = true, showMissingText = false, missingIcon = addon.MissingIcons[2].key,
+        hideWhenMissing = true, barWidth = 300, swingWidth = 300, swingHeight = 40, cdmIconSize = 40,
+        snapSide = "left", snapGap = 5, snapGapUpdated = true, swingIcon = true, swingLine = true,
+        swingSealName = true, swingSealColors = true, echoEmblem = "crest", echoBorder = true, echoTimer = true,
+        echoPulse = false, echoSealBox = true, warningColor = addon.WarningColors[2].key, threshold = 9,
+        sound = false, missingAlert = "glow", echoAlert = true, echoAlertText = "SWAP", locked = false})
+end
+-- Each layout's own settings, which resetting another layout leaves alone.
+local own = {
+    icon = {"showSealName", "showIconBar", "echoBorder"},
+    bar = {"showSealName", "barWidth", "echoEmblem", "echoSealBox"},
+    essential = {"cdmShowBar", "cdmShowName", "cdmShowStatus", "cdmIconSize", "snapSide", "snapGap", "echoBorder"},
+    swing = {"swingWidth", "swingHeight", "swingIcon", "swingLine", "swingSealName", "swingSealColors",
+        "echoEmblem", "echoSealBox"},
+}
+local shared = {"x", "y", "scale", "font", "border", "borderColor", "barCountdown", "counterMode",
+    "hideOutOfCombat", "showMissingText", "missingIcon", "hideWhenMissing", "echoTimer", "echoPulse"}
+local alerts = {"warningColor", "threshold", "sound", "missingAlert", "echoAlert", "echoAlertText", "locked"}
+local defaults = Fresh()
+for layout, keys in pairs(own) do
+    local reset, before = Changed(layout), Changed(layout)
+    addon.ForgetStyleUndo()
+    addon.ResetDisplay(reset)
+    local covered = {}
+    for _, list in ipairs({shared, keys}) do
+        for _, key in ipairs(list) do
+            covered[key] = true
+            assert(before[key] ~= defaults[key], key .. " starts changed")
+            assert(reset[key] == defaults[key], layout .. " resets " .. key)
+        end
+    end
+    for _, others in pairs(own) do
+        for _, key in ipairs(others) do
+            assert(covered[key] or reset[key] == before[key], layout .. " leaves " .. key)
+        end
+    end
+    for _, key in ipairs(alerts) do assert(reset[key] == before[key], layout .. " keeps " .. key) end
+    assert(reset.displayStyle == layout and #reset.savedStyles == 0)
+    assert(reset.missingSymbol == (layout == "swing" and "zero" or "bang"), "The swing bar keeps its 0.0 default")
+    -- A second reset changes nothing and keeps the undo, which leaves later alert changes.
+    addon.ResetDisplay(reset)
+    reset.threshold = 3
+    addon.UndoStyle()
+    before.threshold = 3
+    for key, value in pairs(before) do
+        assert(type(value) == "table" or reset[key] == value, layout .. " undo restores " .. key)
+    end
+end
+local alertsOnly = Changed("blizzard")
+addon.ForgetStyleUndo()
+addon.ResetDisplay(alertsOnly)
+assert(alertsOnly.scale == 1.5 and not addon.CanUndoStyle(), "Blizzard's layout has nothing to reset")
 io.write("Style tests passed.\n")

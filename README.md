@@ -290,6 +290,12 @@ size, and position reset. **Reset position and size** also restores the current
 layout's bar width, or the Essential icon's size, snap position, and gap. `/psc`
 also opens it.
 
+**Reset this layout**, under the layout choice, puts the current layout's
+position, size, look, and display options back to their defaults, with **Undo**
+beside it until the window is reopened. Alerts, sounds, the position lock, and
+saved styles stay as they are. Layouts share their position, fonts, borders, and
+most options, so the other layouts change too.
+
 **Saved styles**, at the top of the **Style** tab, keep whole setups under names
 you choose (up to 20): layout, position, size, alerts, sounds, and look. Type a
 name and click **Save current**; each saved style then has **Load**, **Update**

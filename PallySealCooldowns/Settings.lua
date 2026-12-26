@@ -1274,6 +1274,42 @@ function addon.CreateSettings(db, apply, frameName)
     Tab("General")
     Selector("Layout: ", "displayStyle", addon.LayoutChoices)
     local layoutHint = Hint("")
+    -- Undo sits beside the button while the last reset can be undone. Saved
+    -- styles share that one undo, so only the latest action offers it.
+    local styleStatus
+    local resetUsed = false
+    local undoReset = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    local resetLayout = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    local function ResetDone(used)
+        resetUsed, styleStatus.used = used, false
+        apply()
+        panel:Synchronize()
+        addon.RefreshSettings(panel)
+    end
+    resetLayout:SetSize(170, 26)
+    resetLayout:SetText("Reset this layout")
+    resetLayout:SetScript("OnClick", function()
+        LeaveBox()
+        if addon.ResetDisplay(db) then ResetDone(true) end
+    end)
+    Tooltip(resetLayout, "Reset this layout",
+        "Puts this layout's position, size, look, and display options back to their defaults. "
+        .. "Alerts, sounds, and saved styles stay as they are.\n\nLayouts share their position, "
+        .. "fonts, borders, and most options, so the other layouts change too.")
+    undoReset:SetSize(80, 26)
+    undoReset:SetPoint("LEFT", resetLayout, "RIGHT", 6, 0)
+    undoReset:SetText("Undo")
+    undoReset:SetScript("OnClick", function()
+        LeaveBox()
+        addon.UndoStyle()
+        ResetDone(false)
+    end)
+    When(Row({resetLayout, undoReset}, 40, function(at, x)
+        resetLayout:ClearAllPoints()
+        resetLayout:SetPoint("TOPLEFT", x + 26, at)
+        undoReset:SetShown(resetUsed and addon.CanUndoStyle())
+    end), OwnDisplay)
+    panel.resetLayout, panel.undoReset = resetLayout, undoReset
     local function IconLayout() return Style() == "icon" or Style() == "essential" end
     local function Essential() return Style() == "essential" end
     local function BarLayout() return Style() == "bar" or IsSwing() end
@@ -1488,8 +1524,8 @@ function addon.CreateSettings(db, apply, frameName)
     Hint("A style saves the whole setup: layout, position, alerts,\n"
         .. "sounds, and look. Loading one replaces the current\nsettings.")
     -- The result of the last action, with Undo beside it while it can be undone.
-    local styleStatus
     local function StyleDone(text, failed)
+        resetUsed = false
         styleStatus.SetText((failed and "|cffff6060" or "|cff80ff80") .. text .. "|r")
         styleStatus.used = true
         panel:Synchronize()
@@ -1797,7 +1833,7 @@ function addon.CreateSettings(db, apply, frameName)
     panel.refresh = panel.OnRefresh
     panel:SetScript("OnShow", function(self)
         ClearStatus()
-        styleStatus.used = false
+        styleStatus.used, resetUsed = false, false
         addon.ForgetStyleUndo()
         repack, resize = true, true
         if self.embedded then

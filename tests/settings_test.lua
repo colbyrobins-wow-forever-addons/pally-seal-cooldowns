@@ -102,6 +102,7 @@ end
 -- One scrolling page: the layout choice first, then every section in order.
 local order = {
     {"Button", "Layout: "},
+    {"Button", "Reset this layout"},
     {"CheckButton", "Lock tracker position"},
     {"Slider", "Display size: "},
     {"Button", "Reset position and size"},
@@ -1731,5 +1732,28 @@ Press(first.remove)
 assert(#sdb.savedStyles == 0 and not first.load.shown and sdb.threshold == 3, "Delete keeps the current settings")
 Press(styled.undoStyle)
 assert(first.load.shown and first.label.value == "Raid", "Undo brings a deleted style back")
+
+-- Reset this layout: one click, with its own Undo beside it.
+assert(styled.resetLayout.shown and not styled.undoReset.shown, "Nothing to undo before a reset")
+sdb.scale, sdb.font, sdb.echoTimer = 1.5, "arial", true
+styled:Synchronize()
+styleApplies = 0
+Press(styled.resetLayout)
+assert(sdb.scale == 1 and sdb.font == "default" and sdb.echoTimer == false and styleApplies == 1)
+assert(FindIn(styled, "Slider", "Display size: ").value == 1, "The reset refreshes the controls")
+assert(styled.undoReset.shown and not styled.undoStyle.shown, "Only the latest action offers its undo")
+Press(styled.resetLayout)
+assert(styled.undoReset.shown, "Clicking again keeps the undo")
+Press(styled.undoReset)
+assert(sdb.scale == 1.5 and sdb.font == "arial" and sdb.echoTimer == true and styleApplies == 2)
+assert(not styled.undoReset.shown)
+Press(styled.resetLayout)
+Press(first.update)
+assert(not styled.undoReset.shown and styled.undoStyle.shown, "A style action takes over the undo")
+Press(styled.resetLayout)
+assert(not styled.undoReset.shown and styled.undoStyle.shown, "A reset with nothing to change leaves that undo alone")
+sdb.displayStyle = "blizzard"
+styled:Synchronize()
+assert(not styled.resetLayout.shown and not styled.undoReset.shown, "Blizzard's layout has nothing to reset")
 styled.scripts.OnHide(styled)
 io.write("Settings interaction tests passed.\n")
