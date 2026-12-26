@@ -6,6 +6,90 @@ was then. Current process and open work are in `DEVELOPMENT.md`.
 
 ## Development log
 
+### 2026-12-25: Pally Seal Cooldowns 0.1.40 release
+
+- At the user's request, `main` (through `0fc99ef`, "Prepare Pally Seal
+  Cooldowns 0.1.40 release") was pushed; its CI run, including luacheck,
+  passed before tag `v0.1.40` was pushed by name. The tag's release workflow
+  passed (check and release jobs), the CurseForge upload printed "Success!",
+  and the GitHub Release has `PallySealCooldowns-v0.1.40-forever.zip` (106
+  files, contents matching the tagged addon folder). Not yet confirmed on the
+  CurseForge file feed.
+
+### 2026-12-25: 0.1.40 release preparation
+
+- The user accepted The Creator's layout and asked to commit it and publish a
+  new release (individual checks not reported are listed in each entry).
+- Scope since `v0.1.39`: the display and preview fixes, **Reset this layout**,
+  the screen alert sample fix, and The Creator's layout (`de3c239`).
+- Updated the TOC, README, CurseForge description, `release/changelog-0.1.40.md`, and
+  `release/UPLOAD-GUIDE.md`. Runtime files match `de3c239` apart from the TOC
+  version.
+
+### 2026-12-25: The Creator's layout
+
+- The **Layout** menu offers **The Creator's layout**: the swing timer bar with the
+  user's own size, look, and display options, draining as they confirmed. It
+  keeps the player's position, alerts, and sounds, and offers Undo.
+  Leaving it unchanged brings the old look back. It replaced a row under
+  **Saved styles** that was never committed.
+- `/psc style creator` chooses it too. `/psc style` now uses the same code as
+  the menu.
+- The menu entry is last, with a gold star and name, and its description says
+  it is the addon author's own setup.
+- `scripts/check.ps1` passes in Docker, including luacheck.
+- The user tried it through the link as uncommitted changes on `3444201`, then
+  accepted it and asked for a release. Not individually reported: choosing it
+  and Undo from each layout, in and out of combat, and after `/reload`.
+
+### 2026-12-26: Screen alert sample ends with settings
+
+- The user reported the screen alert's sample staying up for a couple of seconds
+  after settings close, for example after choosing a style. It only ended on its
+  3 second timer; closing settings now ends it at once. The real alert at 3
+  Echoes has its own frame and is not touched.
+- The user tested the fix in game and confirmed it works. Not individually
+  reported: the real alert at 3 Echoes afterwards.
+
+### 2026-12-26: Reset this layout
+
+- **Reset this layout**, under the layout choice, resets the current layout's
+  position, size, look, and display options in one click, with an Undo. Alerts,
+  sounds, and saved styles stay. Other layouts' own settings stay too, but the
+  settings all layouts share change everywhere, as the tooltip says.
+- `scripts/check.sh` passes, including luacheck. Pushed to a branch for testing.
+- In game, pending: the reset and Undo on each layout, in and out of combat, the
+  tooltip, and the button's place under the layout choice.
+
+### 2026-12-26: Small bar matches the settings preview
+
+- A player reported the small icon bar losing its texture and metal outline
+  when settings close. The preview used Blizzard's Cooldown Manager bar art;
+  the native display never did. The native small bar now has the same fill,
+  outline, rounded icon corners, icon border margins, and white seal name.
+- `scripts/check.sh` passes, including luacheck; the new native display checks
+  fail without the fix. Pushed to a branch for testing at the user's request.
+- The user tested the small bar fix in game and asked for the same check on
+  the other layouts, then chose to fix everything it found:
+  - Essential: the sample's icon border stayed on screen after settings closed,
+    red if they closed during its red part. It is now hidden with the sample.
+  - Large icon: the native icon has the sample's rounded corners, dark backing,
+    and name color. The swing bar's seal icon has rounded corners too.
+  - The sample no longer colors the border and bar at the refresh warning, shows
+    whole seconds under 10 (tenths stay on the swing bar), draws the thin bar's
+    dark track, and puts custom borders around the icon, as the native display
+    does. The fallback tracker keeps its warning colors and tenths.
+- The user then saw black lines above the small bar in game with no seal
+  active. The clip around the missing-seal display ended at the tracker's top,
+  cutting off the icon border, the alert glow, and an Echo emblem above the bar
+  (its last 3 px stayed as dark slivers). The clip now opens 64 px above.
+  The user confirmed in game that this fixed the lines.
+- `tests/preview_match_test.lua` draws both on every layout and compares them,
+  so a later change to only one fails.
+- In game, not individually reported: each layout against its preview with and without a seal, in
+  and out of combat; closing settings on Essential while the sample is red; and
+  Solid and Tooltip borders.
+
 ### 2026-12-24: Pally Seal Cooldowns 0.1.39 release
 
 - At the user's request, `main` (through `abf62cd`, "Prepare Pally Seal
