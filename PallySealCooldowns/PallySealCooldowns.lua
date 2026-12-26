@@ -687,6 +687,7 @@ end
 
 function addon.SetSettingsPreview(wanted)
     previewWanted = wanted
+    if not wanted then addon.HideEchoAlertSample() end
     if db then UpdatePreview() end
 end
 

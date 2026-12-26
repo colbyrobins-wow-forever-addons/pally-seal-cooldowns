@@ -729,6 +729,11 @@ local alertFonts, sampleFont = addon.DescribeEchoAlertFonts()
 assert(alertFonts == sampleFont and alertFonts:find("FRIZQT", 1, true), "Status reports the fonts really used")
 GameFontHighlightHugeOutline = nil
 db.font = fontBefore
+-- Closing settings ends the sample at once and leaves the real alert alone.
+addon.UpdateEchoAlert(db, true, Message)
+assert(sample.shown and alertFrame.shown)
+addon.HideEchoAlertSample()
+assert(not sample.shown and alertFrame.shown, "Only the sample ends with settings")
 db.echoAlert = false
 addon.UpdateEchoAlert(db, true, Message)
 assert(not alertFrame.shown and not sample.shown)

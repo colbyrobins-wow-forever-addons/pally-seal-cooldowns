@@ -529,6 +529,11 @@ local function ShowAlertSample(db)
     end)
 end
 
+-- Ends the sample early, when settings close. The real alert has its own frame.
+function addon.HideEchoAlertSample()
+    if alert.sample then alert.sample:Hide() end
+end
+
 -- The fonts the alert's texts and its settings sample really have, for /psc status.
 function addon.DescribeEchoAlertFonts()
     local function Font(text)
@@ -554,7 +559,7 @@ function addon.UpdateEchoAlert(db, settingsOpen, message)
         .. ":" .. tostring(db.font) .. ":" .. tostring(db.outline) .. ":" .. tostring(db.fontShadow)
     if settingsOpen and alert.key and alert.key ~= key then
         if shown then ShowAlertSample(db)
-        elseif alert.sample then alert.sample:Hide() end
+        else addon.HideEchoAlertSample() end
     end
     alert.key = key
     -- Blizzard's aura frames can only be built or changed out of combat.
