@@ -66,6 +66,31 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-25: 0.1.41 release preparation
+
+- The user asked to deploy without reporting in-game results. That is release
+  authorization, not in-game confirmation; the checks in the entry below are
+  still pending.
+- Scope since `v0.1.40`: **Hide empty Echoes outside combat**, on by default.
+- Updated the TOC, README, CurseForge description, `release/changelog-0.1.41.md`,
+  and `release/UPLOAD-GUIDE.md`.
+
+### 2026-12-25: Hide empty Echoes outside combat
+
+- Requested: **Hide empty Echoes outside combat** (`echoHideEmpty`, on by
+  default, also for existing settings) under **What to show**, offered with an Echo emblem or border. Out of
+  combat with no Echo stored, the unlit pieces hide; the rest of the tracker and
+  the active seal's box stay. Combat or a stored Echo brings them back.
+- With it on, the unlit emblem shown with a seal is drawn in a clip frame of
+  ours, because nothing inside Blizzard's button may change in combat.
+- Local checks: luacheck, all 14 Lua suites, the Python tests, and the TOC
+  check pass in Docker.
+- In-game acceptance pending; base commit `e5342a8` plus these uncommitted
+  changes, no version change. To check, with and without a seal: hiding out of
+  combat, returning on combat start, staying while Echoes remain after combat,
+  the seal box, **Above bar** and **Middle of bar**, both icon borders, **Hide
+  tracker when no seal is active**, and the setting after `/reload`.
+
 ### 2026-12-25: Carried forward from 0.1.40
 
 - Published `v0.1.40` by tag (history entry "Pally Seal Cooldowns 0.1.40

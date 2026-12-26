@@ -3,7 +3,7 @@
 Development follows [the test-before-version workflow](DEVELOPMENT.md): changes
 are tracked in Git and tested in game before a new release version is assigned.
 
-Version **0.1.40** uses Blizzard-managed aura displays for the main
+Version **0.1.41** uses Blizzard-managed aura displays for the main
 icon and bar when supported by the client. Seal visibility, name, countdown, and
 bar progress update natively, including removal during restricted combat. The
 missing-seal icon/text and combat animation use native layout clipping, without
@@ -184,7 +184,10 @@ icon, square beside the circles and round beside the squares. **Pulse at
 3 Echoes** adds a pulsing halo when it is complete. **Show Echo timer** (off by
 default) counts down the seconds left on your Echoes just to the right of
 the emblem, or just above the Echo border, in and out of combat. The emblem is off by
-default, and its unlit pieces show whenever the bar does. On the Small icon
+default, and its unlit pieces show whenever the bar does. **Hide empty Echoes
+outside combat** (on by default) hides those unlit pieces, or the unlit Echo
+border, while you are out of combat with no Echoes stored. They return when
+combat starts, and the rest of the tracker stays. On the Small icon
 and Swing timer bar layouts, **Emblem position** puts it in the **Middle of
 bar** or **Above bar**. In the middle of the Small icon bar it replaces the
 seal name while a seal is active; above, the name stays.
