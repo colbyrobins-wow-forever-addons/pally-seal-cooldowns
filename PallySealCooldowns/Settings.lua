@@ -443,6 +443,7 @@ addon.LayoutDescriptions = {
     bar = "A 30 px icon with a long timer bar.",
     essential = "An icon that matches and attaches to Blizzard's\nEssential Cooldowns bar.",
     swing = "A bar that matches Forever's main-hand swing timer.",
+    creator = "|cffffd100Colby's personal setup.|r Colby made this addon and\nplays with this swing timer bar.",
     blizzard = "Blizzard's Cooldown Manager displays your seal, so this\n"
         .. "addon draws nothing. Add seals to the Cooldown Manager in\n"
         .. "Blizzard's settings. Only the alert settings apply.",
@@ -902,9 +903,14 @@ function addon.CreateSettings(db, apply, frameName)
     -- client); clients without the template keep left/right-click cycling.
     local useDropdowns = DoesTemplateExist and DoesTemplateExist("WowStyle1DropdownTemplate") or false
     panel.usesDropdowns = useDropdowns
-    -- onTest adds a Test button beside the choice, which narrows to fit it.
-    local function Selector(label, key, source, onSelect, onTest)
+    -- onTest adds a Test button beside the choice, which narrows to fit it. custom
+    -- reads and applies a choice that is not simply the setting named by key.
+    local function Selector(label, key, source, onSelect, onTest, custom)
         local frames = {}
+        local function Current()
+            if custom then return custom.get() end
+            return db[key]
+        end
         local function Tested(anchor)
             frames[#frames + 1] = anchor
             if not onTest then return frames end
@@ -920,9 +926,10 @@ function addon.CreateSettings(db, apply, frameName)
             return type(source) == "function" and source() or source
         end
         local function Unavailable()
-            return tostring(db[key]):gsub("^media:", "") .. " (unavailable)"
+            return tostring(Current()):gsub("^media:", "") .. " (unavailable)"
         end
         local function Choose(value)
+            if custom then return custom.set(value) end
             db[key] = value
             apply()
         end
@@ -931,7 +938,7 @@ function addon.CreateSettings(db, apply, frameName)
             local choices = Choices()
             local selected = 0
             for index, choice in ipairs(choices) do
-                if choice.key == db[key] then
+                if choice.key == Current() then
                     selected = index
                     break
                 end
@@ -947,7 +954,7 @@ function addon.CreateSettings(db, apply, frameName)
                 if root.SetScrollMode then root:SetScrollMode(300) end
                 for _, choice in ipairs(Choices()) do
                     -- Only a deliberate pick previews; cycling buttons stay silent.
-                    root:CreateRadio(choice.label, function() return db[key] == choice.key end, function()
+                    root:CreateRadio(choice.label, function() return Current() == choice.key end, function()
                         Choose(choice.key)
                         if onSelect then onSelect() end
                     end, choice.key)
@@ -992,7 +999,7 @@ function addon.CreateSettings(db, apply, frameName)
             local choices = Choices()
             button:SetText(label .. Unavailable())
             for _, choice in ipairs(choices) do
-                if choice.key == db[key] then button:SetText(label .. choice.label .. "  >") end
+                if choice.key == Current() then button:SetText(label .. choice.label .. "  >") end
             end
         end
         button:SetScript("OnClick", function(_, mouseButton)
@@ -1272,7 +1279,11 @@ function addon.CreateSettings(db, apply, frameName)
     -- shows, set up each alert, then style it. Blizzard's Cooldown Manager
     -- layout draws nothing, so only its alert sounds remain.
     Tab("General")
-    Selector("Layout: ", "displayStyle", addon.LayoutChoices)
+    local PickLayout
+    Selector("Layout: ", "displayStyle", addon.LayoutMenu, nil, nil, {
+        get = function() return addon.LayoutKey(db) end,
+        set = function(value) PickLayout(value) end,
+    })
     local layoutHint = Hint("")
     -- Undo sits beside the button while the last reset can be undone. Saved
     -- styles share that one undo, so only the latest action offers it.
@@ -1285,6 +1296,13 @@ function addon.CreateSettings(db, apply, frameName)
         apply()
         panel:Synchronize()
         addon.RefreshSettings(panel)
+    end
+    -- The creator's layout replaces the look, so it offers the same Undo.
+    function PickLayout(value)
+        LeaveBox()
+        if addon.ChooseLayout(db, value) then return ResetDone(true) end
+        apply()
+        panel:Synchronize()
     end
     resetLayout:SetSize(170, 26)
     resetLayout:SetText("Reset this layout")
@@ -1703,7 +1721,7 @@ function addon.CreateSettings(db, apply, frameName)
     -- Shows the rows that apply to the chosen layout and closes the gaps.
     -- Hint texts that depend on the settings, which set their rows' heights.
     local function UpdateTexts()
-        layoutHint.SetText(addon.LayoutDescriptions[db.displayStyle] or "")
+        layoutHint.SetText(addon.LayoutDescriptions[addon.LayoutKey(db)] or "")
         alertsHint.SetText((addon.NativeDisplayActive
                 and "The missing sound plays once outside combat after a\nseal ends, including one lost during combat.\n" or "")
             -- Cycling buttons stay silent; only a dropdown pick previews.

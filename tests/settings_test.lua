@@ -214,12 +214,34 @@ layout.scripts.OnClick(layout, "LeftButton")
 assert(db.displayStyle == "essential")
 layout.scripts.OnClick(layout, "LeftButton")
 assert(db.displayStyle == "swing" and layout.value == "Layout: Swing timer bar  >")
+local ownLook = {}
+for key, value in pairs(db) do ownLook[key] = value end
 layout.scripts.OnClick(layout, "LeftButton")
 assert(db.displayStyle == "blizzard" and layout.value == "Layout: Blizzard Cooldown Manager  >")
 layout.scripts.OnClick(layout, "LeftButton")
+assert(db.displayStyle == "swing" and db.echoEmblem == "circles" and layout.value == "Layout: " .. addon.CreatorLabel .. "  >")
+assert(addon.CreatorLabel:find("The Creator's layout", 1, true))
+local credited = false
+for _, widget in ipairs(widgets) do
+    if type(widget.value) == "string" and widget.value:find("Colby's personal setup", 1, true) then credited = true end
+end
+assert(credited, "It says whose layout it is")
+assert(panel.undoReset.shown, "The creator's layout can be undone")
+panel.undoReset.scripts.OnClick(panel.undoReset)
+for key, value in pairs(ownLook) do
+    assert(key == "displayStyle" or db[key] == value, "Undo restores " .. key)
+end
+assert(layout.value == "Layout: Blizzard Cooldown Manager  >" and not panel.undoReset.shown)
+layout.scripts.OnClick(layout, "LeftButton")
+layout.scripts.OnClick(layout, "LeftButton")
 assert(db.displayStyle == "icon", "Layouts cycle back to the large icon")
 layout.scripts.OnClick(layout, "RightButton")
+assert(addon.LayoutKey(db) == "creator", "The creator's layout is last")
+layout.scripts.OnClick(layout, "RightButton")
 assert(db.displayStyle == "blizzard", "Right-click cycles layouts backward")
+for key, value in pairs(ownLook) do
+    assert(key == "displayStyle" or db[key] == value, "Stepping past the creator's layout keeps " .. key)
+end
 db.displayStyle = "icon"
 panel:Synchronize()
 local hide = Find("CheckButton", "Hide outside combat")
@@ -1442,7 +1464,7 @@ local firstLayout = Menu(Find("DropdownButton", "Layout: "))[1].value
 ddb.displayStyle = firstLayout
 layoutArrows["<"].scripts.OnClick(layoutArrows["<"])
 local layouts = Menu(Find("DropdownButton", "Layout: "))
-assert(ddb.displayStyle == layouts[#layouts].value, "Stepping back from the first choice wraps to the last")
+assert(addon.LayoutKey(ddb) == "creator" and layouts[#layouts].value == "creator", "Stepping back from the first choice wraps to the last")
 layoutArrows[">"].scripts.OnClick(layoutArrows[">"])
 assert(ddb.displayStyle == firstLayout)
 ddb.soundChoice = "media:Removed"

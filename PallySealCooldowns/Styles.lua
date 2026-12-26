@@ -128,18 +128,30 @@ local function DisplayKeys(db)
     return keys
 end
 
--- Puts the current layout's position, size, look, and display options back to
--- their defaults. Undo brings back only what this changed, so alerts set up
--- since then stay. Returns whether anything changed; if not, an earlier undo is
--- kept.
-function addon.ResetDisplay(db)
-    if addon.AlertsOnly(db) then return false end
-    local before = Capture(db)
+-- What the creator's layout changes from the swing timer bar's defaults.
+addon.CreatorSettings = {
+    swingWidth = 413, swingHeight = 32, barCountdown = true, showStatusText = false,
+    swingSealName = true, swingLine = true, swingSealColors = true,
+    swingColorRighteousness = "yellow", swingColorCommand = "orange", swingColorCrusader = "green",
+    swingColorFury = "red", swingColorJustice = "purple", swingColorLight = "white",
+    swingColorWisdom = "blue",
+    echoEmblem = "circles", echoPosition = "above", echoSealBox = true, echoTimer = true,
+}
+
+local function RestoreDisplay(db)
     for _, key in ipairs(DisplayKeys(db)) do db[key] = nil end
     addon.NormalizeSettings(db)
     addon.ResetLayout(db)
-    -- Last, since the swing bar's Default also sets its countdown and symbol.
+    -- After those, since the swing bar's Default also sets its countdown and symbol.
     addon.ApplyPreset(db, "default")
+    if db.creatorLayout then
+        for key, value in pairs(addon.CreatorSettings) do db[key] = value end
+    end
+end
+
+-- Remembers how to put back what changed since before. Returns whether
+-- anything did; if not, an earlier undo is kept.
+local function UndoChanges(db, before)
     local changed = {}
     for key, value in pairs(before) do
         if db[key] ~= value then changed[key] = value end
@@ -148,7 +160,55 @@ function addon.ResetDisplay(db)
     undo = function()
         for key, value in pairs(changed) do db[key] = value end
     end
+    return true, changed
+end
+
+-- What the creator's layout replaced, so stepping through the menu past it
+-- does not lose the player's own look.
+local visit
+local function LeaveCreator(db)
+    local left = visit
+    visit = nil
+    if not left or not db.creatorLayout then return end
+    for key, value in pairs(left.set) do
+        if db[key] ~= value then return end
+    end
+    for key, value in pairs(left.replaced) do db[key] = value end
+    if undo == left.undo then undo = nil end
+end
+
+-- Picks a choice from the Layout menu. The creator's layout also sets the
+-- swing bar's size, look, and display options, but not its position, alerts,
+-- or sounds. Leaving it unchanged brings back what it replaced. Returns true
+-- when the choice can be undone.
+function addon.ChooseLayout(db, key)
+    if key == addon.LayoutKey(db) then return false end
+    if key ~= "creator" then
+        LeaveCreator(db)
+        db.displayStyle, db.creatorLayout = key, false
+        return false
+    end
+    -- Unset options get their values first, so they can be put back.
+    addon.NormalizeSettings(db)
+    local before = Capture(db)
+    db.displayStyle, db.creatorLayout = "swing", true
+    RestoreDisplay(db)
+    db.x, db.y = before.x, before.y
+    local _, replaced = UndoChanges(db, before)
+    visit = {replaced = replaced, set = {}, undo = undo}
+    for changedKey in pairs(replaced) do visit.set[changedKey] = db[changedKey] end
     return true
+end
+
+-- Puts the current layout's position, size, look, and display options back to
+-- their defaults. Undo brings back only what this changed, so alerts set up
+-- since then stay. Returns whether anything changed; if not, an earlier undo is
+-- kept.
+function addon.ResetDisplay(db)
+    if addon.AlertsOnly(db) then return false end
+    local before = Capture(db)
+    RestoreDisplay(db)
+    return UndoChanges(db, before)
 end
 
 function addon.DeleteStyle(db, index)

@@ -207,6 +207,14 @@ PallySealCooldownsDB.showSealName = true
 SlashCmdList.PALLYSEALCOOLDOWNS("style bar")
 assert(swingTrimmed[1].texCoord[1] == 0 and swingTrimmed[1].texCoord[4] == 1,
     "Other layouts draw the whole icon")
+-- The creator's layout by command; another layout then replaces it cleanly.
+DEFAULT_CHAT_FRAME = {AddMessage = function() end}
+SlashCmdList.PALLYSEALCOOLDOWNS("style creator")
+assert(addon.LayoutKey(PallySealCooldownsDB) == "creator" and PallySealCooldownsDB.echoEmblem == "circles")
+SlashCmdList.PALLYSEALCOOLDOWNS("style swing")
+assert(addon.LayoutKey(PallySealCooldownsDB) == "swing" and PallySealCooldownsDB.echoEmblem == "none")
+SlashCmdList.PALLYSEALCOOLDOWNS("style bar")
+DEFAULT_CHAT_FRAME = widget
 SlashCmdList.PALLYSEALCOOLDOWNS("style invalid")
 assert(PallySealCooldownsDB.displayStyle == "bar")
 SlashCmdList.PALLYSEALCOOLDOWNS("style icon")

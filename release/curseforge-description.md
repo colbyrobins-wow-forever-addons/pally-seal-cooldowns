@@ -9,6 +9,7 @@ Keep track of your paladin seals with clear countdowns, refresh reminders, and a
 - **Native seal tracking:** Blizzard manages the main icon and bar directly, including removal while combat aura data is restricted. Unsupported clients retain estimated tracking.
 - **Seal changes:** native bindings update the icon, name, countdown, and bar when the active seal changes. The fallback tracker uses cast estimates.
 - **Twist of Light Echoes:** optional displays light one piece per Echo stack, up to three, in the stored seal's color, and pulse at three. The bar layouts show a winged crest, wax seals, three gems, or the echoed seal's icon in three circles or squares, optionally beside a box holding your active seal; on the small and swing timer bars the emblem sits in the middle or above the bar; the icon layouts light a border around the icon. An optional **Echo timer** counts down the seconds left on your Echoes. Blizzard supplies the stack count and timer, so they work in combat. Specs and talent builds without Unsealed Wrath don't show the emblem.
+- **The Creator's layout:** my personal setup, from the person who made this addon. Pick the gold star in the layout menu to get the swing timer bar the way I play it, with seal colors, the swing line, and Echoes above the bar. Your position, alerts, and sounds stay.
 - **Swing timer bar extras:** optionally show the active seal's name instead of "Seal Timer", the active seal's icon at the bar's left, a bar color for each seal that stays right in combat, and a thin main-hand swing line under the top border that works in combat.
 - **Unsealed Wrath screen alert:** an optional large "<SWITCH SEALS!>" on the screen when you hold 3 Echoes, until you switch, on any layout and in combat, with your own message if you like and adjustable size and height.
 - **Unsealed Wrath sounds:** optional sounds when you reach 3 Echoes and when they are unleashed, each with its own sound choice. In combat the addon counts your melee hits with the active seal, skipping misses and hits that store no Echo, and checks the count against your real Echoes out of combat. They stay silent without Unsealed Wrath.
@@ -81,7 +82,7 @@ Clients without the required native display retain the previous estimated tracke
 | `/psc sound` | Toggle the refresh warning sound |
 | `/psc scale 1` | Set display scale; accepts 0.5–2 |
 | `/psc reset` | Reset position, size, and the current layout's size and placement |
-| `/psc style icon` | Use the large icon layout (also `bar`, `essential`, `swing`, or `blizzard`) |
+| `/psc style icon` | Use the large icon layout (also `bar`, `essential`, `swing`, `blizzard`, or `creator`) |
 | `/psc status` | Show client version, build, interface, aura API, and Essential Cooldowns bar status |
 
 The default warning threshold is **5 seconds**, sound is enabled, and position is locked.

@@ -66,6 +66,22 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-25: The Creator's layout
+
+- The **Layout** menu offers **The Creator's layout**: the swing timer bar with the
+  user's own size, look, and display options, draining as they confirmed. It
+  keeps the player's position, alerts, and sounds, and offers Undo.
+  Leaving it unchanged brings the old look back. It replaced a row under
+  **Saved styles** that was never committed.
+- `/psc style creator` chooses it too. `/psc style` now uses the same code as
+  the menu.
+- The menu entry is last, with a gold star and name, and its description says
+  it is the addon author's own setup.
+- `scripts/check.ps1` passes in Docker, including luacheck.
+- The user tried it through the link as uncommitted changes on `3444201`, then
+  accepted it and asked for a release. Not individually reported: choosing it
+  and Undo from each layout, in and out of combat, and after `/reload`.
+
 ### 2026-12-26: Screen alert sample ends with settings
 
 - The user reported the screen alert's sample staying up for a couple of seconds

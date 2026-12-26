@@ -748,11 +748,11 @@ SlashCmdList.PALLYSEALCOOLDOWNS = function(input)
     elseif command == "style" then
         argument = argument:lower()
         if argument ~= "icon" and argument ~= "bar" and argument ~= "essential" and argument ~= "swing"
-            and argument ~= "blizzard" then
-            Message("Use /psc style icon, bar, essential, swing, or blizzard.")
+            and argument ~= "blizzard" and argument ~= "creator" then
+            Message("Use /psc style icon, bar, essential, swing, blizzard, or creator.")
             return
         end
-        db.displayStyle = argument
+        addon.ChooseLayout(db, argument)
         -- Also starts or ends the settings sample for the new layout.
         ApplySettings()
         addon.RefreshSettings()

@@ -40,6 +40,18 @@ addon.LayoutChoices = {
     -- Blizzard's Cooldown Manager shows the seal; this addon only plays alerts.
     {key = "blizzard", label = "Blizzard Cooldown Manager"},
 }
+-- The Layout menu also offers the creator's own setup of the swing timer bar.
+-- It is saved as displayStyle "swing" plus creatorLayout, never as a layout.
+-- A gold star and name set it apart from the regular layouts.
+addon.CreatorLabel = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:14:14|t |cffffd100The Creator's layout|r"
+addon.LayoutMenu = {}
+for _, choice in ipairs(addon.LayoutChoices) do
+    addon.LayoutMenu[#addon.LayoutMenu + 1] = choice
+end
+addon.LayoutMenu[#addon.LayoutMenu + 1] = {key = "creator", label = addon.CreatorLabel}
+function addon.LayoutKey(db)
+    return db.displayStyle == "swing" and db.creatorLayout == true and "creator" or db.displayStyle
+end
 
 -- Three-piece emblems in the middle of the bar; see scripts/make_echo_emblems.py.
 addon.EchoEmblems = {
@@ -239,6 +251,7 @@ function addon.NormalizeDisplayOptions(db)
     for key, choices in pairs(sources) do
         if not Choice(choices, db[key]) then db[key] = defaults[key] end
     end
+    db.creatorLayout = db.creatorLayout == true and db.displayStyle == "swing"
     db.showIconBar = db.showIconBar ~= false
     db.showMissingText = db.showMissingText ~= false
     db.hideWhenMissing = db.hideWhenMissing == true

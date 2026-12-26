@@ -118,7 +118,7 @@ Changes apply immediately and are saved automatically.
 Enable **Hide outside combat** to show the tracker only during combat. The
 minimap settings button stays available. This setting is off by default.
 
-**Layout** picks one of five layouts. The page shows only the
+**Layout** picks one of five layouts, or the creator's setup. The page shows only the
 settings that apply to the chosen layout (and hides, for example, border color
 when Border is None), so changing layout changes which options are listed.
 **Display size** scales every layout.
@@ -151,11 +151,19 @@ when Border is None), so changing layout changes which options are listed.
   The settings page hides every option that only changes the tracker's look or
   position, and presets do not apply. Add your seals in Blizzard's Cooldown
   Manager settings.
+- **The Creator's layout**, marked with a gold star: the personal setup of Colby,
+  who made this addon, on the **Swing timer bar**. The bar drains and is colored and labeled by the active
+  seal, with the main-hand swing line, and the Echoes show above it as seal
+  icons with their timer and the active seal. Choosing it replaces the size,
+  look, and display options, with **Undo** beside **Reset this layout**;
+  position, alerts, and sounds stay as they are. Switching to another layout
+  brings your own look back, unless you changed the creator's look or reloaded.
 
 **Bar texture** and **Bar counts down** apply to all duration bars. Bar counts
 down starts the bar full and drains it from right to left; by default it fills
 up instead. `/psc style icon`, `/psc style bar`, `/psc style essential`,
-`/psc style swing`, and `/psc style blizzard` switch layouts.
+`/psc style swing`, `/psc style blizzard`, and `/psc style creator` switch
+layouts.
 The **Essential Cooldowns icon** always attaches to Blizzard's Essential
 Cooldowns bar; this is no longer a setting, and the other layouts never attach.
 **Snap position** puts it on the right, left, top, or bottom of the bar, and

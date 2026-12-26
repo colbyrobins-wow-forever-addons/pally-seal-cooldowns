@@ -150,4 +150,44 @@ local alertsOnly = Changed("blizzard")
 addon.ForgetStyleUndo()
 addon.ResetDisplay(alertsOnly)
 assert(alertsOnly.scale == 1.5 and not addon.CanUndoStyle(), "Blizzard's layout has nothing to reset")
+
+-- The creator's layout sets the whole look from any layout, and nothing personal.
+for _, layout in ipairs({"icon", "bar", "essential", "swing", "blizzard"}) do
+    local built, before = Changed(layout), Changed(layout)
+    assert(addon.ChooseLayout(built, "creator") and addon.LayoutKey(built) == "creator")
+    assert(built.displayStyle == "swing" and built.scale == 1 and built.font == "default"
+        and built.missingSymbol == "zero" and built.swingIcon == false and built.hideOutOfCombat == false)
+    for key, value in pairs(addon.CreatorSettings) do assert(built[key] == value, key .. " is applied") end
+    assert(built.x == 50 and built.y == 60, "The tracker stays in place")
+    for _, key in ipairs(alerts) do assert(built[key] == before[key], "The creator's layout keeps " .. key) end
+    local snapshot = {}
+    for key, value in pairs(built) do snapshot[key] = value end
+    addon.NormalizeSettings(built)
+    for key, value in pairs(snapshot) do assert(built[key] == value, key .. " survives a reload") end
+    addon.UndoStyle()
+    for key, value in pairs(before) do
+        assert(type(value) == "table" or built[key] == value, "Undo restores " .. key .. " on " .. layout)
+    end
+end
+local creator = Fresh()
+addon.ChooseLayout(creator, "creator")
+creator.swingWidth, creator.echoEmblem = 600, "none"
+assert(not addon.ChooseLayout(creator, "creator") and creator.swingWidth == 600, "Picking it again keeps changes")
+addon.ResetDisplay(creator)
+assert(creator.swingWidth == 413 and creator.echoEmblem == "circles" and addon.LayoutKey(creator) == "creator",
+    "Resetting the creator's layout brings its look back")
+creator.swingLine = false
+addon.ChooseLayout(creator, "swing")
+assert(addon.LayoutKey(creator) == "swing" and creator.swingWidth == 413 and not creator.swingLine,
+    "Once changed, it is kept as your own swing bar")
+-- Stepping past it in the menu leaves the player's look alone.
+local passing, own2 = Changed("swing"), Changed("swing")
+addon.ChooseLayout(passing, "creator")
+addon.ChooseLayout(passing, "blizzard")
+assert(passing.displayStyle == "blizzard" and not addon.CanUndoStyle())
+addon.ChooseLayout(passing, "creator")
+addon.ChooseLayout(passing, "swing")
+for key, value in pairs(own2) do
+    assert(type(value) == "table" or passing[key] == value, "Stepping past keeps " .. key)
+end
 io.write("Style tests passed.\n")
