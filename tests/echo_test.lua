@@ -185,6 +185,28 @@ addon.LayoutLegacyEcho(echo, db)
 addon.CoverLegacyEcho(echo, db, false)
 addon.ShowLegacySealBox(echo, 135957)
 assert(not echo.base.sealRing.shown and not echo.sealBox.frame.shown, "Other emblems have no box")
+-- Hiding the empty emblem: on by default, out of combat only, never with an Echo stored.
+assert(db.echoHideEmpty == true and addon.EchoIdle(db, false, false, nil), "On by default")
+db.echoHideEmpty = false
+addon.NormalizeDisplayOptions(db)
+assert(db.echoHideEmpty == false and not addon.EchoIdle(db, false, false, nil), "Turning it off is kept")
+db.echoHideEmpty, db.echoEmblem = true, "circles"
+assert(addon.EchoIdle(db, false, false, nil))
+assert(not addon.EchoIdle(db, true, false, nil), "Always shown in combat")
+assert(not addon.EchoIdle(db, false, true, nil), "Unreadable auras keep it")
+assert(not addon.EchoIdle(db, false, false, {id = 1311703, stacks = 1}), "Stored Echoes keep it")
+addon.LayoutLegacyEcho(echo, db)
+addon.CoverLegacyEcho(echo, db, false, true)
+addon.ShowLegacySealBox(echo, nil)
+assert(not echo.base.shown and not echo.base.sealRing.shown, "The empty emblem and box hide")
+addon.ShowLegacySealBox(echo, 135957)
+assert(not echo.base.shown and echo.base.sealRing.shown and echo.sealBox.frame.shown, "A box with a seal stays")
+addon.CoverLegacyEcho(echo, db, false, false)
+addon.ShowLegacySealBox(echo, nil)
+assert(echo.base.shown and echo.base.sealRing.shown, "Both return")
+db.echoHideEmpty, db.echoEmblem = false, "wax"
+addon.LayoutLegacyEcho(echo, db)
+addon.CoverLegacyEcho(echo, db, false)
 db.echoSealBox = false
 
 -- The Echo timer: off by default, gone with the Echo.

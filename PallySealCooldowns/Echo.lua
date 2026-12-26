@@ -140,7 +140,15 @@ function addon.CreateEchoBase(parent)
     -- The active seal's empty box, beside a seal icon emblem.
     base.sealRing = holder:CreateTexture(nil, "ARTWORK")
     base.sealRing:Hide()
+    base.holder = holder
     return base
+end
+
+-- Whether the empty emblem hides: chosen, out of combat, and no Echo stored.
+-- restricted: auras cannot be read, so an Echo may be stored unseen.
+function addon.EchoIdle(db, combat, restricted, echo)
+    return db.echoHideEmpty == true and not combat and not restricted and echo == nil
+        and addon.EchoLayout(db) ~= nil
 end
 
 -- covered: text in the emblem's place, such as the missing-seal text, shows instead.
@@ -612,9 +620,11 @@ function addon.CreateLegacyEcho(frame, overlay)
     return echo
 end
 
-function addon.CoverLegacyEcho(echo, db, covered)
+-- idle: the empty emblem hides; the box stays while it holds a seal.
+function addon.CoverLegacyEcho(echo, db, covered, idle)
     local shown = addon.EchoLayout(db) ~= nil and not (covered and addon.EchoReplacesName(db))
-    echo.base:SetShown(shown)
+    echo.idle = idle == true
+    echo.base:SetShown(shown and not echo.idle)
     echo.boxShown = shown and addon.SealBoxLayout(db) ~= nil
     echo.base.sealRing:SetShown(echo.boxShown)
 end
@@ -623,6 +633,7 @@ end
 function addon.ShowLegacySealBox(echo, sealIcon)
     local shown = echo.boxShown == true and echo.boxLaidOut == true and sealIcon ~= nil
     if shown then echo.sealBox.icon:SetTexture(sealIcon) end
+    echo.base.sealRing:SetShown(echo.boxShown == true and (shown or not echo.idle))
     echo.sealBox.frame:SetShown(shown)
 end
 

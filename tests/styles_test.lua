@@ -102,7 +102,7 @@ local function Changed(layout)
         hideWhenMissing = true, barWidth = 300, swingWidth = 300, swingHeight = 40, cdmIconSize = 40,
         snapSide = "left", snapGap = 5, snapGapUpdated = true, swingIcon = true, swingLine = true,
         swingSealName = true, swingSealColors = true, echoEmblem = "crest", echoBorder = true, echoTimer = true,
-        echoPulse = false, echoSealBox = true, warningColor = addon.WarningColors[2].key, threshold = 9,
+        echoPulse = false, echoHideEmpty = false, echoSealBox = true, warningColor = addon.WarningColors[2].key, threshold = 9,
         sound = false, missingAlert = "glow", echoAlert = true, echoAlertText = "SWAP", locked = false})
 end
 -- Each layout's own settings, which resetting another layout leaves alone.
@@ -114,7 +114,7 @@ local own = {
         "echoEmblem", "echoSealBox"},
 }
 local shared = {"x", "y", "scale", "font", "border", "borderColor", "barCountdown", "counterMode",
-    "hideOutOfCombat", "showMissingText", "missingIcon", "hideWhenMissing", "echoTimer", "echoPulse"}
+    "hideOutOfCombat", "showMissingText", "missingIcon", "hideWhenMissing", "echoTimer", "echoPulse", "echoHideEmpty"}
 local alerts = {"warningColor", "threshold", "sound", "missingAlert", "echoAlert", "echoAlertText", "locked"}
 local defaults = Fresh()
 for layout, keys in pairs(own) do

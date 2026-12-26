@@ -109,7 +109,7 @@ end
 local function DisplayKeys(db)
     local layout = db.displayStyle
     local swing, icon = layout == "swing", layout == "icon" or layout == "essential"
-    local keys = {"counterMode", "hideOutOfCombat", "echoPulse", "echoTimer", "barCountdown",
+    local keys = {"counterMode", "hideOutOfCombat", "echoPulse", "echoTimer", "echoHideEmpty", "barCountdown",
         "showMissingText", "missingSymbol", "missingIcon", "hideWhenMissing",
         addon.PartKey(db, "showStatusText")}
     local function Add(...)

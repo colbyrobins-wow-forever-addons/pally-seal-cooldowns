@@ -191,6 +191,8 @@ local clipTop = native.clip.points[1]
 assert(clipTop[2] == native.presence and clipTop[3] == "TOPRIGHT" and clipTop[4] == -1,
     "An active seal still shuts the missing-seal clip")
 db.echoEmblem, db.echoPosition, db.border = "circles", "above", "default"
+-- Keep the empty emblem on screen out of combat, to measure it.
+db.echoHideEmpty = false
 for _, style in ipairs({"bar", "swing"}) do
     for _, height in ipairs({15, 30, 60}) do
         db.displayStyle, db.swingHeight = style, height

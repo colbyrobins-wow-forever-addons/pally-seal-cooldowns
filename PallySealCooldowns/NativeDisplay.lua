@@ -435,6 +435,15 @@ function addon.CreateNativeDisplay(root, db, message)
         native.presentClip:SetClipsChildren(true)
         native.presentClip:SetPoint("TOPLEFT", native.presence, "TOPLEFT")
         native.presentClip:SetPoint("BOTTOMRIGHT", native.presence, "BOTTOMRIGHT", -1, 0)
+        -- The unlit emblem while a seal is present, for hiding it out of combat:
+        -- the one inside Blizzard's button could not be brought back in combat.
+        -- Open around the tracker too, for an emblem above the bar.
+        native.echoClip = CreateFrame("Frame", nil, native.stage, "DisableUntrustedLayoutScriptsTemplate")
+        native.echoClip:SetClipsChildren(true)
+        native.echoClip:SetPoint("TOPLEFT", native.presence, "TOPLEFT", 0, margin)
+        native.echoClip:SetPoint("BOTTOMRIGHT", native.presence, "BOTTOMRIGHT", -1, -margin)
+        native.echoClip:SetFrameLevel(native.button:GetFrameLevel())
+        native.echoBase = addon.CreateEchoBase(native.echoClip)
         native.swingLine = addon.CreateSwingLine(native.stage, native.stage:GetFrameLevel() + 10)
         native.echo = addon.CreateNativeEcho(native.stage, root, message)
         native:Apply(db)
@@ -498,6 +507,23 @@ function methods:StyleSealFills(db, barOptions, shown)
     fills.container:SetEnabled(shown)
 end
 
+-- With the option on, our own unlit emblem replaces the one in Blizzard's
+-- button. The active seal's ring stays in the button, so it shows with a seal.
+function methods:StyleEchoBases(db)
+    addon.StyleEchoBase(self.echoBase, self.root, db)
+    self.echoBase.sealRing:Hide()
+    if db.echoHideEmpty then self.present.echoBase:Hide()
+    else self.echoBase:Hide() end
+end
+
+-- Hides or shows the empty emblem. Both holders are ours, so this works in combat.
+function methods:UpdateEchoIdle(idle)
+    if self.echoIdle == idle then return end
+    self.echoIdle = idle
+    self.echoBase.holder:SetShown(not idle)
+    self.missing.echoBase.holder:SetShown(not idle)
+end
+
 function methods:Apply(db)
     if InCombatLockdown and InCombatLockdown() then return false end
     self.db = db
@@ -508,6 +534,7 @@ function methods:Apply(db)
     local colored = self:SealFillsShown(db)
     Style(self.present, db, false, iconSize, colored)
     Style(self.missing, db, true, iconSize, colored)
+    self:StyleEchoBases(db)
     self.button:SetIcon(self.present.icon)
     self.button:SetDurationCooldown(self.present.cooldown)
     local barOptions = {}

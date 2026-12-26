@@ -739,6 +739,7 @@ addon.CreateNativeDisplay = function()
     return {
         Apply = function() appliedNative = appliedNative + 1 end,
         UpdateCombat = function() combatUpdates = combatUpdates + 1 end,
+        UpdateEchoIdle = function() end,
     }
 end
 ReloadWithSettings({sound = false, missingSound = false})
@@ -930,15 +931,44 @@ assert(refreshes == #changing and resetDB.threshold == 8, "Rejected or read-only
 addon.RefreshSettings = realRefresh
 -- While settings are open out of combat, the tracker loops a sample seal drawn
 -- with the addon's own widgets in place of the native display.
-local previewStates = {}
+local previewStates, echoIdle = {}, nil
 addon.CreateNativeDisplay = function()
     return {
         Apply = function() end,
         UpdateCombat = function() end,
+        UpdateEchoIdle = function(_, idle) echoIdle = idle end,
         SetPreview = function(_, on) previewStates[#previewStates + 1] = on end,
     }
 end
 lockdown = false
+now = 4900
+-- Hide empty Echoes outside combat, from the real events and lookups.
+local echoDB = ReloadWithSettings({displayStyle = "swing", echoEmblem = "crest", sound = false, missingSound = false})
+local lookup, storedEcho = C_UnitAuras.GetAuraDataBySpellName, nil
+local echoName = C_Spell.GetSpellName(addon.EchoSeals[1].id)
+C_UnitAuras.GetAuraDataBySpellName = function(unit, name, ...)
+    if name == echoName then return storedEcho end
+    return lookup(unit, name, ...)
+end
+scripts.OnUpdate(widget, 0.5)
+assert(echoIdle == true, "Empty Echoes hide out of combat by default")
+echoDB.echoHideEmpty = false
+scripts.OnUpdate(widget, 0.5)
+assert(echoIdle == false, "Turned off, they stay")
+echoDB.echoHideEmpty = true
+scripts.OnUpdate(widget, 0.5)
+assert(echoIdle == true)
+storedEcho = {applications = 2}
+scripts.OnEvent(widget, "UNIT_AURA", "player")
+assert(echoIdle == false, "A stored Echo brings them back")
+storedEcho = nil
+scripts.OnEvent(widget, "UNIT_AURA", "player")
+assert(echoIdle == true)
+scripts.OnEvent(widget, "PLAYER_REGEN_DISABLED")
+assert(echoIdle == false, "Combat brings them back at once")
+scripts.OnEvent(widget, "PLAYER_REGEN_ENABLED")
+assert(echoIdle == true, "They hide again after combat")
+C_UnitAuras.GetAuraDataBySpellName = lookup
 now = 5000
 local previewDB = ReloadWithSettings({hideOutOfCombat = true, hideWhenMissing = true, sound = true,
     refreshCombatOnly = false, missingSound = true, missingCombatOnly = false})

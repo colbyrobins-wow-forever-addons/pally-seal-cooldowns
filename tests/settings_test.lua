@@ -189,7 +189,7 @@ for _, widget in ipairs(widgets) do
 end
 assert(counts.EditBox == counts.Slider + 2 * addon.MaxCustomSounds + 2,
     "Every slider has a value box, plus each custom slot's name and path, the alert message, and a style's name")
-assert(counts.CheckButton == 25 and counts.Slider == 12, "No controls are lost")
+assert(counts.CheckButton == 26 and counts.Slider == 12, "No controls are lost")
 assert(counts.ScrollFrame == 1, "All settings share one scrolling page")
 
 -- General page.
@@ -906,7 +906,7 @@ Choose("bar")
 assert(Shown("Slider", "Bar width: ") and not Shown("CheckButton", "Show duration bar under icon"))
 assert(not Shown("CheckButton", "Show Echo border") and not Shown("CheckButton", "Show main-hand swing line"))
 assert(Shown("Button", "Echo emblem: ") and not Shown("CheckButton", "Pulse at 3")
-    and not Shown("CheckButton", "Show Echo timer"))
+    and not Shown("CheckButton", "Show Echo timer") and not Shown("CheckButton", "Hide empty Echoes"))
 db.echoEmblem = "crest"
 panel:Synchronize()
 assert(Shown("Button", "Emblem position: "), "The small icon bar chooses where its emblem goes")
@@ -917,8 +917,9 @@ assert(Shown("Button", "Emblem position: ") and Shown("CheckButton", "Show main-
     "The swing timer bar chooses where its emblem goes too")
 db.displayStyle = "bar"
 panel:Synchronize()
-assert(Shown("CheckButton", "Pulse at 3") and Shown("CheckButton", "Show Echo timer"),
-    "The pulse and timer options appear with an emblem")
+assert(Shown("CheckButton", "Pulse at 3") and Shown("CheckButton", "Show Echo timer")
+    and Shown("CheckButton", "Hide empty Echoes"),
+    "The pulse, timer, and hiding options appear with an emblem")
 db.echoEmblem = "none"
 panel:Synchronize()
 assert(Top(Find("Slider", "Bar width: ")) == Top(Find("Slider", "Display size: ")) - 60,

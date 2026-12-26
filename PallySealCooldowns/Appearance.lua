@@ -268,6 +268,7 @@ function addon.NormalizeDisplayOptions(db)
     db.echoSealBox = db.echoSealBox == true
     db.echoPulse = db.echoPulse ~= false
     db.echoTimer = db.echoTimer == true
+    db.echoHideEmpty = db.echoHideEmpty ~= false
     db.echoAlert = db.echoAlert == true
     -- nil shows the default message.
     if type(db.echoAlertText) ~= "string" or not db.echoAlertText:find("%S") then db.echoAlertText = nil end

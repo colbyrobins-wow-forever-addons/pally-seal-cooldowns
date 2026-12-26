@@ -1387,6 +1387,8 @@ function addon.CreateSettings(db, apply, frameName)
         function() return addon.EchoArtLayout(db) ~= nil end)
     When(Checkbox("Show Echo timer", "echoTimer", true, false),
         function() return addon.EchoArtLayout(db) ~= nil end)
+    When(Checkbox("Hide empty Echoes outside combat", "echoHideEmpty", true, false),
+        function() return addon.EchoArtLayout(db) ~= nil end)
     When(Checkbox("Hide outside combat", "hideOutOfCombat", true, false), OwnDisplay)
 
     -- How the tracker looks without a seal; the alert itself is under No seal active.

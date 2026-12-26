@@ -136,6 +136,8 @@ local db = {displayStyle = "icon", barWidth = 188, counterMode = "refresh", thre
     showSealName = true, showStatusText = true}
 addon.NormalizeAppearance(db)
 addon.NormalizeDisplayOptions(db)
+-- On by default; its own checks below turn it on.
+db.echoHideEmpty = false
 local function Message(text) messages[#messages + 1] = text end
 local display = addon.CreateNativeDisplay(root, db, Message)
 assert(display and #messages == 0, messages[1])
@@ -455,6 +457,22 @@ assert(sealBox.frame.point[2] == root and sealBox.frame.point[4] < 213 - 60 and 
     "A square box left of the circles")
 db.echoEmblem = "squares"
 assert(display:Apply(db) and ring.texture:find("CircleBoxBase", 1, true) and sealBox.masked, "A round box by squares")
+-- Hiding the empty emblem swaps in one of ours, which can return in combat.
+local ours, inButton, missingBase = display.echoBase, display.present.echoBase, display.missing.echoBase
+assert(not ours.shown and inButton.shown, "Off: the emblem in Blizzard's button")
+db.echoHideEmpty = true
+assert(display:Apply(db) and ours.shown and not inButton.shown and missingBase.shown)
+assert(ours.texture == missingBase.texture and ours.point[2] == root and display.echoClip.clips)
+assert(ring.shown and not ours.sealRing.shown, "The active seal's ring stays with the seal")
+display:UpdateEchoIdle(true)
+assert(ours.holder.shown == false and missingBase.holder.shown == false)
+combat = true
+inButton.holder.SetShown = function() error("Nothing in Blizzard's button may change in combat") end
+display:UpdateEchoIdle(false)
+assert(ours.holder.shown and missingBase.holder.shown, "Returns in combat")
+combat, inButton.holder.SetShown = false, nil
+db.echoHideEmpty = false
+assert(display:Apply(db) and not ours.shown and inButton.shown)
 db.echoEmblem = "gems"
 assert(display:Apply(db) and not sealBox.frame.shown and not ring.shown, "Only beside the seal icon emblems")
 db.echoSealBox = false

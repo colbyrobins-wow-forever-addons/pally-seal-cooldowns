@@ -463,6 +463,10 @@ local function Render()
     addon.UpdateEchoAlertSeal(addon.ActiveSealName())
     if nativeDisplay then
         nativeDisplay:UpdateCombat(inCombat)
+        -- Echoes are looked up only when the answer matters.
+        local stored = db.echoHideEmpty and not inCombat and addon.EchoLayout(db)
+            and addon.FindEcho(C_UnitAuras.GetAuraDataBySpellName) or nil
+        nativeDisplay:UpdateEchoIdle(addon.EchoIdle(db, inCombat, accessRestricted, stored))
         -- An alerts-only frame is invisible but must keep polling. The sample
         -- stays shown: hiding it each update would stop its alert animations.
         frame:SetShown(addon.AlertsOnly(db) or previewing or not db.hideOutOfCombat or inCombat)
@@ -527,7 +531,9 @@ local function Render()
     -- On the short bar, missing or restricted text takes the emblem's place.
     local covered = addon.EchoReplacesName(db) and addon.ShowsPart(db, "showSealName")
         and (state == "restricted" or state == "missing" and db.showMissingText)
-    addon.CoverLegacyEcho(legacyEcho, db, covered)
+    -- The sample keeps its empty emblem, so it can still be styled.
+    addon.CoverLegacyEcho(legacyEcho, db, covered,
+        not previewing and addon.EchoIdle(db, inCombat, accessRestricted, echo or nil))
     addon.ShowLegacyEcho(legacyEcho, not covered and echo or nil, db)
     addon.ShowLegacySealBox(legacyEcho, aura and state ~= "missing" and aura.icon or nil)
     if previewing then
