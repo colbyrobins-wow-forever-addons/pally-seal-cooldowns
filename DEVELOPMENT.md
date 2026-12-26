@@ -66,6 +66,19 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-26: Small bar matches the settings preview
+
+- A player reported the small icon bar losing its texture and metal outline
+  when settings close. The preview used Blizzard's Cooldown Manager bar art;
+  the native display never did. The native small bar now has the same fill,
+  outline, rounded icon corners, icon border margins, and white seal name.
+- `scripts/check.sh` passes, including luacheck; the new native display checks
+  fail without the fix. Pushed to a branch for testing at the user's request.
+- In game, pending: the small bar with and without a seal against the preview,
+  in and out of combat, a chosen bar texture, and switching layouts.
+- Known, not changed: a custom icon border surrounds the whole small bar on
+  the preview but only the icon on the native display.
+
 ### 2026-12-24: Carried forward from 0.1.39
 
 - Published `v0.1.39` by tag (history entry "Pally Seal Cooldowns 0.1.39

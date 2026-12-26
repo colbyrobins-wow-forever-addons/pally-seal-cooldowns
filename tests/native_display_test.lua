@@ -32,7 +32,7 @@ local function Widget(kind)
             return "default.ttf", 12, ""
         end end
         if key == "SetFont" then return function(self, ...) self.font = {...} return true end end
-        if key == "SetFontObject" then return function(self) self.font = nil end end
+        if key == "SetFontObject" then return function(self, object) self.font, self.fontObject = nil, object end end
         if key == "GetFrameLevel" then return function() return 1 end end
         if key == "GetWidth" or key == "GetHeight" or key == "GetSize"
             or key == "GetEffectiveScale" or key == "GetText" or key == "IsShown" then
@@ -48,6 +48,8 @@ local function Widget(kind)
         if key == "SetText" then return function(self, text) self.text = text end end
         if key == "SetTexture" then return function(self, texture) self.texture = texture end end
         if key == "SetAtlas" then return function(self, atlas) self.atlas = atlas end end
+        if key == "SetColorTexture" then return function(self) self.atlas = false end end
+        if key == "SetVertexColor" then return function(self, ...) self.vertexColor = {...} end end
         if key == "SetSpellName" then return function(self, region) self.spellName = region end end
         if key == "ClearSpellName" then return function(self) self.spellName = false end end
         if key == "SetStatusBarTexture" then return function(self, texture) self.fill = texture end end
@@ -227,8 +229,33 @@ assert(slots.Seal.spellName == matched.name and display.warningText.shown == tru
     "The Essential layout's own options add the extras back")
 db.cdmShowBar, db.cdmShowName, db.cdmShowStatus = nil, nil, nil
 db.displayStyle = "bar"
-assert(display:Apply(db) and display.present.icon.masks == 0, "Bar style is unaffected by the matched style")
+assert(display:Apply(db) and matched.border.parent == matched.overlay, "Only Essential draws its swipe over the border")
+-- The small bar has the settings preview's Cooldown Manager art.
+for _, view in ipairs({display.present, display.missing}) do
+    assert(view.icon.masks == 1, "Small bar's icon has Blizzard's rounded corners")
+    assert(view.bar.fill == "UI-HUD-CoolDownManager-Bar", "Small bar uses Blizzard's bar fill")
+    assert(view.back.atlas == "UI-HUD-CoolDownManager-Bar-BG", "Small bar has Blizzard's metal outline")
+    assert(view.back.point[1] == "BOTTOMRIGHT" and view.back.point[4] == 4 and view.back.point[5] == -7,
+        "The outline reaches past the bar")
+    assert(view.border.point[4] == 6 and view.border.point[5] == -5, "Icon border has the preview's margins")
+    assert(view.name.fontObject == "GameFontHighlightSmall", "Small bar's seal name is white")
+end
+assert(display.present.back.vertexColor[2] == 1 and display.missing.back.vertexColor[2] == 0.45,
+    "The outline turns red without a seal, as on the preview")
+db.statusbar = "flat"
+assert(display:Apply(db) and display.present.bar.fill == "Interface\\Buttons\\WHITE8X8"
+    and display.present.back.atlas == "UI-HUD-CoolDownManager-Bar-BG", "A chosen bar texture replaces only the fill")
+db.statusbar = "default"
+local barAtlasInfo = C_Texture.GetAtlasInfo
+C_Texture.GetAtlasInfo = function() end
+assert(display:Apply(db) and display.present.bar.fill == "Interface\\TargetingFrame\\UI-StatusBar"
+    and not display.present.back.atlas, "Clients without the art get the plain bar")
+C_Texture.GetAtlasInfo = barAtlasInfo
+assert(display:Apply(db) and display.present.back.atlas)
 db.displayStyle = "icon"
+assert(display:Apply(db) and display.present.icon.masks == 0 and not display.present.back.atlas
+    and display.missing.back.vertexColor[2] == 1
+    and display.present.bar.fill == "Interface\\TargetingFrame\\UI-StatusBar", "Other layouts drop the small bar's art")
 assert(display:Apply(db) and display.present.frame.width == 56 and display.present.icon.width == 52)
 -- Other layouts keep the cooldown template's look and their own text options.
 assert(matched.cooldown.swipeTexture == "Interface\\Buttons\\WHITE8X8")
