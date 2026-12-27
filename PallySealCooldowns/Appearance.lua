@@ -701,6 +701,64 @@ function addon.StyleSwingArt(art, parent, bar, db, missing)
     end
 end
 
+-- The combat alert's glow. Icons use the game's square button glow; stretched
+-- over the wide swing bar that is a gold smear, so the bar has a halo of its
+-- own: fixed-size corners joined by stretched straight edges, clear inside.
+-- The sizes must match scripts/make_swing_glow.py.
+local glowReach, glowCorner, glowCoord = 12, 16, 48 / 128
+local glowSpans = {{0, glowCoord}, {glowCoord, 1 - glowCoord}, {1 - glowCoord, 1}}
+local glowPieces = {
+    -- column, row, and the two points that place the piece
+    {1, 1, "TOPLEFT"}, {3, 1, "TOPRIGHT"}, {1, 3, "BOTTOMLEFT"}, {3, 3, "BOTTOMRIGHT"},
+    {2, 1, "TOPLEFT", "TOPRIGHT", glowCorner, 0}, {2, 3, "BOTTOMLEFT", "BOTTOMRIGHT", glowCorner, 0},
+    {1, 2, "TOPLEFT", "BOTTOMLEFT", 0, glowCorner}, {3, 2, "TOPRIGHT", "BOTTOMRIGHT", 0, glowCorner},
+}
+
+-- Returns the hidden glow and its pulse animation.
+function addon.CreateAlertGlow(parent)
+    local glow = CreateFrame("Frame", nil, parent)
+    local function Piece(file)
+        local texture = glow:CreateTexture(nil, "OVERLAY")
+        texture:SetTexture(file)
+        texture:SetBlendMode("ADD")
+        texture:SetVertexColor(1, 0.65, 0.1)
+        return texture
+    end
+    glow.square = Piece("Interface\\Buttons\\UI-ActionButton-Border")
+    glow.square:SetAllPoints(glow)
+    glow.halo = {}
+    for index, definition in ipairs(glowPieces) do
+        local column, row, first, second, x, y = unpack(definition)
+        local texture = Piece("Interface\\AddOns\\PallySealCooldowns\\SwingGlow")
+        texture:SetTexCoord(glowSpans[column][1], glowSpans[column][2], glowSpans[row][1], glowSpans[row][2])
+        texture:SetSize(glowCorner, glowCorner)
+        texture:SetPoint(first, glow, first, x or 0, -(y or 0))
+        if second then texture:SetPoint(second, glow, second, -x, y) end
+        glow.halo[index] = texture
+    end
+    glow:Hide()
+    local pulse = glow:CreateAnimationGroup()
+    pulse:SetLooping("BOUNCE")
+    local fade = pulse:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0.35)
+    fade:SetToAlpha(1)
+    fade:SetDuration(0.45)
+    fade:SetSmoothing("IN_OUT")
+    return glow, pulse
+end
+
+-- Around the whole swing bar, where a shown seal icon sits inside the bar's
+-- frame and gets no glow of its own; around the icon on other layouts.
+function addon.StyleAlertGlow(glow, frame, icon, db)
+    local swing = db.displayStyle == "swing"
+    local target, reach = swing and frame or icon, swing and glowReach or 20
+    glow:ClearAllPoints()
+    glow:SetPoint("TOPLEFT", target, "TOPLEFT", -reach, reach)
+    glow:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", reach, -reach)
+    glow.square:SetShown(not swing)
+    for _, texture in ipairs(glow.halo) do texture:SetShown(swing) end
+end
+
 function addon.ApplyFont(region, db, size)
     local originalPath, originalSize, originalFlags = region:GetFont()
     local path = addon.MediaPath("font", db.font) or originalPath

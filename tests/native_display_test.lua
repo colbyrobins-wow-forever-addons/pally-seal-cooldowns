@@ -302,6 +302,14 @@ assert(slots.Seal.spellName == false, "Seal name binding is cleared so it cannot
 local tenths = slots.Seal.textOptions.textFormatter
 assert(tenths and tenths ~= formatter and tenths.rules[1].format == "%.1f", "Swing bar counts in tenths")
 assert(display.glow.point[2] == display.missing.frame, "Missing glow surrounds the whole bar")
+-- Reported in game: the square icon glow stretched over the bar was a gold smear.
+assert(display.glow.square.shown == false and #display.glow.halo == 8, "The bar has its own halo")
+for index, piece in ipairs(display.glow.halo) do
+    assert(piece.shown and piece.texture == "Interface\\AddOns\\PallySealCooldowns\\SwingGlow")
+    assert(index > 4 or piece.width == 16 and piece.height == 16, "Corners keep their size on any bar")
+end
+local glowFile = assert(io.open("PallySealCooldowns/SwingGlow.tga", "rb"), "The halo's texture ships with the addon")
+glowFile:close()
 db.statusbar = "flat"
 assert(display:Apply(db) and display.present.bar.fill == "Interface\\Buttons\\WHITE8X8"
     and display.present.bar.fillColor[2] == 0.72, "A chosen bar texture replaces the atlas fill")
@@ -327,6 +335,7 @@ assert(display.present.name.shown and not display.present.label.shown and not di
 assert(display.present.icon.alpha == 1 and display.present.cooldown.alpha == 1 and display.present.back.alpha == 1)
 assert(slots.Seal.textOptions.textFormatter == formatter, "Other layouts keep whole seconds")
 assert(display.glow.point[2] == display.missing.icon)
+assert(display.glow.square.shown and not display.glow.halo[1].shown, "Icons keep the square glow")
 -- The thin icon-layout bar can be hidden; the bar layout always shows its bar.
 assert(display.present.bar.alpha == 1, "Icon bar shows by default")
 db.showIconBar = false

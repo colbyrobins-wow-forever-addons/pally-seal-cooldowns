@@ -66,6 +66,21 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-27: Swing bar combat alert halo
+
+- Reported in game: on the swing bar, the combat alert's glow was a gold smear
+  over the middle of the bar, because the square icon glow was stretched to the
+  bar's size. The bar now has a halo around its frame, clear inside, from the
+  new `SwingGlow.tga` (`scripts/make_swing_glow.py`). Other layouts keep the
+  square glow. The live display and the settings sample share the code.
+- Test build: base `5dd085f` plus this change, uncommitted. The new texture
+  needs a full client restart, not `/reload`. All local checks pass.
+- Accepted in game on 2026-12-27: the halo in combat and in the settings sample.
+- In game, not individually reported: the halo's end on casting a seal; each
+  **Combat alert** choice; the narrowest and tallest bar; with the seal icon
+  shown and an Echo emblem above the bar; and the icon layouts' glow, unchanged.
+- No version change.
+
 ### 2026-12-25: Carried forward from 0.1.41
 
 - Published `v0.1.41` by tag (history entry "Pally Seal Cooldowns 0.1.41

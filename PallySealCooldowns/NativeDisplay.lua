@@ -410,20 +410,7 @@ function addon.CreateNativeDisplay(root, db, message)
         local missingFrame = CreateFrame("Frame", nil, native.clip, "DisableUntrustedLayoutScriptsTemplate")
         missingFrame:SetPoint("TOPLEFT", root, "TOPLEFT")
         native.missing = CreateWidgets(missingFrame)
-        local glow = native.missing.overlay:CreateTexture(nil, "OVERLAY")
-        glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-        glow:SetBlendMode("ADD")
-        glow:SetVertexColor(1, 0.65, 0.1)
-        glow:SetPoint("TOPLEFT", native.missing.icon, "TOPLEFT", -20, 20)
-        glow:SetPoint("BOTTOMRIGHT", native.missing.icon, "BOTTOMRIGHT", 20, -20)
-        glow:Hide()
-        native.glow = glow
-        native.pulse = glow:CreateAnimationGroup()
-        native.pulse:SetLooping("BOUNCE")
-        local alpha = native.pulse:CreateAnimation("Alpha")
-        alpha:SetFromAlpha(0.35)
-        alpha:SetToAlpha(1)
-        alpha:SetDuration(0.45)
+        native.glow, native.pulse = addon.CreateAlertGlow(native.missing.overlay)
         native.bounce = missingFrame:CreateAnimationGroup()
         native.bounce:SetLooping("BOUNCE")
         local lift = native.bounce:CreateAnimation("Translation")
@@ -579,13 +566,7 @@ function methods:Apply(db)
     end
     self.swingLine:SetFrameLevel(self.stage:GetFrameLevel() + 10)
     addon.StyleSwingLine(self.swingLine, self.root, db)
-    -- The glow surrounds the whole swing bar. A shown seal icon sits inside
-    -- the bar's frame, so the bar's glow covers it; it gets none of its own.
-    local swing = db.displayStyle == "swing"
-    local glowTarget, glowOut = swing and self.missing.frame or self.missing.icon, swing and 12 or 20
-    self.glow:ClearAllPoints()
-    self.glow:SetPoint("TOPLEFT", glowTarget, "TOPLEFT", -glowOut, glowOut)
-    self.glow:SetPoint("BOTTOMRIGHT", glowTarget, "BOTTOMRIGHT", glowOut, -glowOut)
+    addon.StyleAlertGlow(self.glow, self.missing.frame, self.missing.icon, db)
     -- Restart the combat alert with the chosen parts on the next update.
     self.alertGlow, self.alertBounce = addon.MissingAlertParts(db)
     self.glow:Hide()
