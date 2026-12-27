@@ -343,6 +343,8 @@ assert(display:Apply(db) and display.present.bar.alpha == 0 and display.missing.
 assert(slots.Seal.boundBar == display.present.bar, "Hidden bar stays bound to the native timer")
 db.displayStyle = "bar"
 assert(display:Apply(db) and display.present.bar.alpha == 1, "Bar layout ignores the icon-bar option")
+assert(display.glow.point[2] == display.missing.frame and display.glow.point[4] == 15
+    and display.glow.halo[1].shown and not display.glow.square.shown, "The small bar's halo surrounds its icon and bar")
 db.displayStyle, db.showIconBar = "icon", true
 assert(display:Apply(db) and display.present.bar.alpha == 1)
 -- Missing-seal options: alert parts, hiding, text, symbol, icon, and color.

@@ -66,6 +66,17 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-27: Small bar combat alert halo
+
+- **Small icon with timer bar** now has the swing bar's halo, around the icon
+  and bar together, instead of a square glow on the icon alone. The Large icon
+  and Essential Cooldowns icon keep the square glow.
+- Test build: base `79d5bff` plus this change, uncommitted. All local checks pass.
+- Accepted in game on 2026-12-27: the halo's look on this layout.
+- In game, not individually reported: combat and the settings sample
+  separately, and the narrowest and widest bar.
+- No version change.
+
 ### 2026-12-27: Swing bar combat alert halo
 
 - Reported in game: on the swing bar, the combat alert's glow was a gold smear

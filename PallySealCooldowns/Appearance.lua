@@ -702,7 +702,7 @@ function addon.StyleSwingArt(art, parent, bar, db, missing)
 end
 
 -- The combat alert's glow. Icons use the game's square button glow; stretched
--- over the wide swing bar that is a gold smear, so the bar has a halo of its
+-- over a wide bar that is a gold smear, so the bar layouts have a halo of their
 -- own: fixed-size corners joined by stretched straight edges, clear inside.
 -- The sizes must match scripts/make_swing_glow.py.
 local glowReach, glowCorner, glowCoord = 12, 16, 48 / 128
@@ -747,16 +747,19 @@ function addon.CreateAlertGlow(parent)
     return glow, pulse
 end
 
--- Around the whole swing bar, where a shown seal icon sits inside the bar's
--- frame and gets no glow of its own; around the icon on other layouts.
+-- The halo goes around the whole tracker on both bar layouts, icon included;
+-- the square glow around the icon on the others.
 function addon.StyleAlertGlow(glow, frame, icon, db)
-    local swing = db.displayStyle == "swing"
-    local target, reach = swing and frame or icon, swing and glowReach or 20
+    local small = db.displayStyle == "bar"
+    local wide = small or db.displayStyle == "swing"
+    local target, reach = wide and frame or icon, wide and glowReach or 20
+    -- The small bar's icon border and metal outline reach past its frame.
+    if small then reach = reach + 3 end
     glow:ClearAllPoints()
     glow:SetPoint("TOPLEFT", target, "TOPLEFT", -reach, reach)
     glow:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", reach, -reach)
-    glow.square:SetShown(not swing)
-    for _, texture in ipairs(glow.halo) do texture:SetShown(swing) end
+    glow.square:SetShown(not wide)
+    for _, texture in ipairs(glow.halo) do texture:SetShown(wide) end
 end
 
 function addon.ApplyFont(region, db, size)
