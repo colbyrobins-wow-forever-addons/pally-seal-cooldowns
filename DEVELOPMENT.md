@@ -66,50 +66,21 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
-### 2026-12-27: 0.1.42 release preparation
+### 2026-12-27: Carried forward from 0.1.42
 
-- The user asked to deploy after accepting both halos in game; what was not
-  individually reported is listed in the two entries below.
-- Scope since `v0.1.41`: the combat alert's glow on the two bar layouts.
-- Updated the TOC, README, `release/changelog-0.1.42.md`, and
-  `release/UPLOAD-GUIDE.md`. The CurseForge description is unchanged.
-
-### 2026-12-27: Small bar combat alert halo
-
-- **Small icon with timer bar** now has the swing bar's halo, around the icon
-  and bar together, instead of a square glow on the icon alone. The Large icon
-  and Essential Cooldowns icon keep the square glow.
-- Test build: base `79d5bff` plus this change, uncommitted. All local checks pass.
-- Accepted in game on 2026-12-27: the halo's look on this layout.
-- In game, not individually reported: combat and the settings sample
-  separately, and the narrowest and widest bar.
-- No version change.
-
-### 2026-12-27: Swing bar combat alert halo
-
-- Reported in game: on the swing bar, the combat alert's glow was a gold smear
-  over the middle of the bar, because the square icon glow was stretched to the
-  bar's size. The bar now has a halo around its frame, clear inside, from the
-  new `SwingGlow.tga` (`scripts/make_swing_glow.py`). Other layouts keep the
-  square glow. The live display and the settings sample share the code.
-- Test build: base `5dd085f` plus this change, uncommitted. The new texture
-  needs a full client restart, not `/reload`. All local checks pass.
-- Accepted in game on 2026-12-27: the halo in combat and in the settings sample.
-- In game, not individually reported: the halo's end on casting a seal; each
-  **Combat alert** choice; the narrowest and tallest bar; with the seal icon
-  shown and an Echo emblem above the bar; and the icon layouts' glow, unchanged.
-- No version change.
-
-### 2026-12-25: Carried forward from 0.1.41
-
-- Published `v0.1.41` by tag (history entry "Pally Seal Cooldowns 0.1.41
+- Published `v0.1.42` by tag (history entry "Pally Seal Cooldowns 0.1.42
   release"). Not yet confirmed on the CurseForge file feed.
 - The CurseForge project description is updated by hand from
-  `release/curseforge-description.md`; not done for 0.1.25 through 0.1.41.
+  `release/curseforge-description.md`; not done for 0.1.25 through 0.1.42.
 - The CurseForge app manages this addon on the dev client and replaced the
   junction again on 2026-12-23 (relinked; see the 0.1.38 history). Check
-  `git status` and relink after it updates to 0.1.41, or stop CurseForge
+  `git status` and relink after it updates to 0.1.42, or stop CurseForge
   managing it there.
+- In game, not individually reported from 0.1.42: the combat alert halo's end
+  on casting a seal; each **Combat alert** choice; the narrowest, widest, and
+  tallest bars; the swing bar with the seal icon shown and an Echo emblem above
+  it; the small bar's halo in combat and in the settings sample separately; and
+  the icon layouts' glow, unchanged.
 - In game, not tested from 0.1.41: **Hide empty Echoes outside combat**, with
   and without a seal: hiding out of combat, returning on combat start, staying
   while Echoes remain after combat, the seal box, **Above bar** and **Middle of
