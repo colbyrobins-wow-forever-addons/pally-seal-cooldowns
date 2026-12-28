@@ -66,6 +66,14 @@ After in-game acceptance and a request to prepare a release:
 Log what Git cannot show: in-game results, uncommitted test builds, and release
 status. Entries from shipped releases are in `docs/development-history.md`.
 
+### 2026-12-27: 0.1.42 release preparation
+
+- The user asked to deploy after accepting both halos in game; what was not
+  individually reported is listed in the two entries below.
+- Scope since `v0.1.41`: the combat alert's glow on the two bar layouts.
+- Updated the TOC, README, `release/changelog-0.1.42.md`, and
+  `release/UPLOAD-GUIDE.md`. The CurseForge description is unchanged.
+
 ### 2026-12-27: Small bar combat alert halo
 
 - **Small icon with timer bar** now has the swing bar's halo, around the icon

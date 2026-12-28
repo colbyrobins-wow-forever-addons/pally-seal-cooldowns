@@ -3,7 +3,7 @@
 Development follows [the test-before-version workflow](DEVELOPMENT.md): changes
 are tracked in Git and tested in game before a new release version is assigned.
 
-Version **0.1.41** uses Blizzard-managed aura displays for the main
+Version **0.1.42** uses Blizzard-managed aura displays for the main
 icon and bar when supported by the client. Seal visibility, name, countdown, and
 bar progress update natively, including removal during restricted combat. The
 missing-seal icon/text and combat animation use native layout clipping, without
@@ -239,6 +239,8 @@ also stays while a refresh is due.
 The **No seal active** section controls the
 missing-seal state:
 - **Combat alert**: glow and bounce (default), glow only, bounce only, or none.
+  The glow surrounds the whole tracker on the bar layouts, and the icon on the
+  others.
 
 The **Missing-seal look** section, on the **General** tab, has the rest:
 - **Hide tracker when no seal is active**: shows nothing until a seal is cast.
