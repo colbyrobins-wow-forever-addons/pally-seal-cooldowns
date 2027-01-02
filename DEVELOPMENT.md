@@ -7,24 +7,25 @@ release version. Git commits track development independently of release numbers.
 
 1. Make a focused change and add regression coverage for changed behavior.
 2. Run the local checks. Record what passed and what still needs the client.
-3. Leave the change uncommitted in the working tree. Do not commit each edit;
-   iterate on the working tree through in-game testing.
+3. Commit tested changes on an isolated topic branch and open a draft PR with
+   regression evidence, risks and a client checklist. Wait for CI and independent
+   review. Deploy only on request, from the exact clean PR head.
 4. The Forever client loads the addon through a directory junction to this
    repository's `PallySealCooldowns` folder, so saved edits go live on the next
    `/reload`. Restart the client after adding files or changing the TOC. Do not
    bump the TOC version or build a release archive for this step. Remove the link
    only with `cmd /c rmdir "<client addon folder>"`, never a recursive delete,
    which can delete the source files.
-5. Record the base Git commit (`git rev-parse --short HEAD`), the uncommitted
-   changes under test (`git status --short`), client build, date, scenarios, and
+5. Record the exact tested commit on the PR with client build, date, scenarios and
    observed results. Compare timers with actual buffs; test combat entry,
    recasts, seal switches, cancellation, expiration, sound controls, both
    layouts, and settings after `/reload`.
 6. Fix problems, rerun the relevant local checks, `/reload`, and repeat in-game
    testing until the user accepts the results. Record untested cases as pending.
-7. After the user accepts the in-game results, commit the source, tests,
-   documentation, and required assets together, and update the unreleased work
-   below with the scope and verification status.
+7. Return to draft after any change and repeat checks, review and testing.
+   Require passing CI, resolved findings and explicit in-game acceptance of the
+   exact SHA before readiness or approval. Merge only on owner request.
+   Documentation-only changes need owner review instead of a playtest.
 
 Run all local checks from the repository root with Docker Desktop running:
 
